@@ -50,7 +50,7 @@
 }
 
 /* 90s Era (default) */
-:root {
+:root, [data-theme="retro"] {
   --radius: 0.75rem;
   --font-theme: "Press Start 2P", monospace;
   --background: oklch(0.16 0.06 255);
