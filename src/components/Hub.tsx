@@ -1,0 +1,341 @@
+import { useCallback, useEffect, useState } from "react";
+import { setAudio, unlockAudio } from "@/lib/audio";
+import {
+  type GameId,
+  type GameResult,
+  type SaveSlot,
+  type Settings,
+  type ThemeId,
+  DEFAULT_SETTINGS,
+  GAME_NAMES,
+  clearSave,
+  getSave,
+  loadSettings,
+  loadStats,
+  recordStat,
+  saveSettings,
+  setSave,
+} from "@/lib/store";
+import { Btn, Header, StarLogo } from "./ui-kit";
+import { cn } from "@/lib/utils";
+import Ludo from "@/games/Ludo";
+import Chess from "@/games/Chess";
+import Snake from "@/games/Snake";
+import Carrom from "@/games/Carrom";
+import Solitaire from "@/games/Solitaire";
+import Hearts from "@/games/Hearts";
+import Spades from "@/games/Spades";
+
+type Screen = { k: "splash" } | { k: "hub" } | { k: "cards" } | { k: "settings" } | { k: "game"; id: GameId; initial?: unknown };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const GAMES: Record<GameId, React.ComponentType<any>> = { ludo: Ludo, chess: Chess, snake: Snake, carrom: Carrom, solitaire: Solitaire, hearts: Hearts, spades: Spades };
+const ICONS: Record<GameId, string> = { ludo: "🎲", chess: "♛", snake: "🐍", carrom: "🎯", solitaire: "🂡", hearts: "♥", spades: "♠" };
+const THEMES: { id: ThemeId; name: string; desc: string }[] = [
+  { id: "retro", name: "90s Era", desc: "Neon pixel retro" },
+  { id: "futuristic", name: "Futuristic", desc: "Cyberpunk grids" },
+  { id: "jungle", name: "Jungle", desc: "Wild flora & wood" },
+  { id: "indian", name: "Indian Style", desc: "Festive mandalas" },
+];
+const AVATARS = ["🕹️", "👾", "🦖", "🐯", "🦚", "🚀", "😎", "🤖"];
+
+export function Hub() {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [ready, setReady] = useState(false);
+  const [screen, setScreen] = useState<Screen>({ k: "splash" });
+  const [slot, setSlot] = useState<SaveSlot | null>(null);
+  const [over, setOver] = useState<{ id: GameId; r: GameResult } | null>(null);
+
+  useEffect(() => {
+    setSettings(loadSettings());
+    setSlot(getSave());
+    setReady(true);
+    const t = setTimeout(() => setScreen({ k: "hub" }), 2600);
+    const u = () => unlockAudio();
+    window.addEventListener("pointerdown", u);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pointerdown", u);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+    setAudio(settings);
+    if (ready) saveSettings(settings);
+  }, [settings, ready]);
+
+  const gameId = screen.k === "game" ? screen.id : null;
+  const onSave = useCallback((st: unknown) => gameId && setSave(gameId, st), [gameId]);
+  const onGameOver = useCallback(
+    (r: GameResult) => {
+      if (!gameId) return;
+      recordStat(gameId, r);
+      clearSave();
+      setSlot(null);
+      setOver({ id: gameId, r });
+    },
+    [gameId],
+  );
+
+  const open = (id: GameId) => {
+    clearSave();
+    setScreen({ k: "game", id });
+  };
+  const home = () => {
+    setSlot(getSave());
+    setScreen({ k: "hub" });
+  };
+
+  return (
+    <div className="bg-app min-h-screen">
+      <div className="mx-auto flex min-h-screen max-w-md flex-col">
+        {screen.k === "splash" && <Splash />}
+        {screen.k === "hub" && (
+          <Dashboard
+            settings={settings}
+            slot={slot}
+            onOpen={open}
+            onCards={() => setScreen({ k: "cards" })}
+            onSettings={() => setScreen({ k: "settings" })}
+            onResume={() => slot && setScreen({ k: "game", id: slot.game, initial: slot.state })}
+          />
+        )}
+        {screen.k === "cards" && (
+          <div className="flex-1">
+            <Header title="Card Games" onBack={home} />
+            <div className="grid gap-3 p-4">
+              {(["solitaire", "hearts", "spades"] as GameId[]).map((id) => (
+                <GameTile key={id} id={id} onClick={() => open(id)} sub={{ solitaire: "Classic Klondike", hearts: "vs 3 AI bots", spades: "Partners vs AI" }[id as "hearts"]} />
+              ))}
+            </div>
+          </div>
+        )}
+        {screen.k === "settings" && <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />}
+        {screen.k === "game" && (
+          <div className="flex-1 pb-6">
+            <Header title={GAME_NAMES[screen.id]} onBack={home} right={<span className="text-[10px] text-muted-foreground">Auto-saved</span>} />
+            {(() => {
+              const G = GAMES[screen.id];
+              return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} />;
+            })()}
+          </div>
+        )}
+      </div>
+      {over && (
+        <Interstitial
+          result={over.r}
+          game={GAME_NAMES[over.id]}
+          onClose={() => {
+            setOver(null);
+            home();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Splash() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-6">
+      <StarLogo className="h-20 w-20 text-secondary animate-bob" />
+      <div className="animate-splash text-center">
+        <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">Developed by</p>
+        <p className="font-script text-7xl text-title">pstar</p>
+      </div>
+      <div className="h-1.5 w-40 overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-primary" style={{ animation: "splash-bar 2.4s linear forwards", width: "0%" }} />
+      </div>
+      <style>{`@keyframes splash-bar{to{width:100%}}`}</style>
+    </div>
+  );
+}
+
+function GameTile({ id, onClick, sub, wide }: { id: GameId | "cards"; onClick: () => void; sub?: string; wide?: boolean }) {
+  return (
+    <button onClick={onClick} className={cn("panel group flex items-center gap-3 p-4 text-left transition active:scale-95 hover:glow", wide && "col-span-2")}>
+      <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-2xl text-primary-foreground">{id === "cards" ? "🃏" : ICONS[id]}</span>
+      <span>
+        <span className="block font-display text-[11px]">{id === "cards" ? "Card Games" : GAME_NAMES[id]}</span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+      </span>
+    </button>
+  );
+}
+
+function Dashboard({
+  settings,
+  slot,
+  onOpen,
+  onCards,
+  onSettings,
+  onResume,
+}: {
+  settings: Settings;
+  slot: SaveSlot | null;
+  onOpen: (id: GameId) => void;
+  onCards: () => void;
+  onSettings: () => void;
+  onResume: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col animate-in fade-in duration-700">
+      <div className="flex items-center justify-between p-4">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{settings.avatar}</span>
+          <span className="text-sm font-bold">{settings.name}</span>
+        </div>
+        <Btn variant="ghost" className="px-3 py-2" onClick={onSettings} aria-label="Settings">⚙️</Btn>
+      </div>
+      <h1 className="font-display py-4 text-center text-4xl text-title">90s Era</h1>
+      <p className="text-center text-xs text-muted-foreground">Multigame Hub · Offline</p>
+      {slot && (
+        <div className="px-4 pt-5">
+          <Btn variant="secondary" className="w-full py-4" onClick={onResume}>
+            ▶ Resume Game — {GAME_NAMES[slot.game]}
+          </Btn>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3 p-4">
+        <GameTile id="ludo" onClick={() => onOpen("ludo")} sub="Pass & play" />
+        <GameTile id="chess" onClick={() => onOpen("chess")} sub="2 players" />
+        <GameTile id="snake" onClick={() => onOpen("snake")} sub="Arcade" />
+        <GameTile id="carrom" onClick={() => onOpen("carrom")} sub="2 players" />
+        <GameTile id="cards" onClick={onCards} sub="Solitaire · Hearts · Spades" wide />
+      </div>
+      <div className="mt-auto p-3">
+        <div className="flex h-16 items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/50 bg-ad text-xs uppercase tracking-widest text-muted-foreground">
+          Ad Banner Placement · 320×50
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Interstitial({ result, game, onClose }: { result: GameResult; game: string; onClose: () => void }) {
+  const [n, setN] = useState(5);
+  useEffect(() => {
+    if (n <= 0) return;
+    const t = setTimeout(() => setN(n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [n]);
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col bg-background animate-in fade-in">
+      <div className="flex items-center justify-between p-3 text-xs text-muted-foreground">
+        <span className="rounded bg-muted px-2 py-1">AD</span>
+        <Btn variant="ghost" className="px-3 py-1.5 text-xs" disabled={n > 0} onClick={onClose}>
+          {n > 0 ? `Close in ${n}` : "✕ Close"}
+        </Btn>
+      </div>
+      <div className="mx-4 panel p-4 text-center">
+        <p className="font-display text-[10px] text-muted-foreground">{game} · Game Over</p>
+        <p className={cn("mt-2 text-lg font-bold", result.won ? "text-secondary" : "text-primary")}>{result.message}</p>
+        <p className="text-sm text-muted-foreground">Score: {result.score}</p>
+      </div>
+      <div className="m-4 flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-muted-foreground/50 bg-ad text-center">
+        <span className="text-5xl">📺</span>
+        <p className="font-display text-xs">Interstitial Ad</p>
+        <p className="text-xs text-muted-foreground">Full-screen ad placement mock-up</p>
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button onClick={() => onChange(!on)} className="flex w-full items-center justify-between py-2" role="switch" aria-checked={on}>
+      <span className="font-bold">{label}</span>
+      <span className={cn("relative h-7 w-12 rounded-full transition", on ? "bg-primary" : "bg-muted")}>
+        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-foreground transition-all", on ? "left-6" : "left-1")} />
+      </span>
+    </button>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="panel p-4">
+      <h2 className="mb-3 font-display text-[11px] text-secondary">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings; setSettings: (s: Settings) => void; onBack: () => void }) {
+  const stats = loadStats();
+  const up = (p: Partial<Settings>) => setSettings({ ...settings, ...p });
+  return (
+    <div className="flex-1 pb-8">
+      <Header title="Settings" onBack={onBack} />
+      <div className="flex flex-col gap-4 px-4">
+        <Section title="Account">
+          <div className="flex items-center gap-3">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-3xl">{settings.avatar}</span>
+            <input
+              value={settings.name}
+              maxLength={16}
+              onChange={(e) => up({ name: e.target.value })}
+              className="flex-1 rounded-lg border-2 border-border bg-muted px-3 py-2 font-bold outline-none focus:border-primary"
+              aria-label="Player name"
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {AVATARS.map((a) => (
+              <button key={a} onClick={() => up({ avatar: a })} className={cn("h-10 w-10 rounded-lg bg-muted text-xl", settings.avatar === a && "ring-2 ring-primary")}>
+                {a}
+              </button>
+            ))}
+          </div>
+        </Section>
+        <Section title="Change Themes">
+          <div className="grid grid-cols-2 gap-2">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                data-theme={t.id}
+                onClick={() => up({ theme: t.id })}
+                className={cn("bg-app rounded-lg border-2 p-3 text-left text-foreground", settings.theme === t.id ? "border-primary glow" : "border-border")}
+              >
+                <span className="block font-display text-[10px] text-title">{t.name}</span>
+                <span className="text-[11px] text-muted-foreground">{t.desc}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+        <Section title="Sound Controls">
+          <Toggle label="🎵 Music" on={settings.music} onChange={(v) => up({ music: v })} />
+          <Toggle label="🔊 SFX" on={settings.sfx} onChange={(v) => up({ sfx: v })} />
+        </Section>
+        <Section title="Game Reports">
+          <div className="grid grid-cols-4 gap-y-2 text-sm">
+            <span className="text-xs text-muted-foreground">Game</span>
+            <span className="text-center text-xs text-muted-foreground">Played</span>
+            <span className="text-center text-xs text-muted-foreground">Won</span>
+            <span className="text-center text-xs text-muted-foreground">Best</span>
+            {(Object.keys(GAME_NAMES) as GameId[]).map((id) => {
+              const s = stats[id] ?? { played: 0, won: 0, high: 0 };
+              return (
+                <div key={id} className="contents">
+                  <span className="font-bold">{ICONS[id]} {GAME_NAMES[id]}</span>
+                  <span className="text-center">{s.played}</span>
+                  <span className="text-center">{s.won}</span>
+                  <span className="text-center">{s.high}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+        <Section title="About">
+          <div className="text-center">
+            <p className="font-display text-lg text-title">90s Era</p>
+            <p className="text-xs text-muted-foreground">Version 1.0.0</p>
+            <p className="mt-2 font-bold">Made for 90s Gamers</p>
+            <p className="mt-3 text-xs uppercase tracking-widest text-muted-foreground">Developer</p>
+            <p className="font-script text-5xl text-title">pstar</p>
+          </div>
+        </Section>
+      </div>
+    </div>
+  );
+}

@@ -1,24 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Hub } from "@/components/Hub";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "90s Era — Offline Multigame Hub" },
+      { name: "description", content: "Ludo, Chess, Snake, Carrom, Solitaire, Hearts and Spades in one retro offline game hub." },
+      { property: "og:title", content: "90s Era — Offline Multigame Hub" },
+      { property: "og:description", content: "Seven classic games with retro themes, sound and auto-save." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Hub,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

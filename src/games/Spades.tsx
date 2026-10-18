@@ -133,6 +133,7 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
       const t = setTimeout(() => play(s.turn, aiPick(s, s.turn)), 650);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, [s]);
 
   const over = s.phase === "handEnd" && (Math.max(...s.scores) >= 500 || Math.min(...s.scores) <= -200);
