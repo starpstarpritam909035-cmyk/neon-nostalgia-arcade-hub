@@ -26,7 +26,7 @@ const COLORS = ["bg-p1", "bg-p2", "bg-p3", "bg-p4"];
 const TEXT = ["text-p1", "text-p2", "text-p3", "text-p4"];
 const NAMES = ["Red", "Green", "Yellow", "Blue"];
 const SLOTS: [number, number][] = [[1.5, 1.5], [1.5, 4.5], [4.5, 1.5], [4.5, 4.5]];
-const DICE_POS: [number, number][] = [[0.05, 0.05], [0.05, 13.95], [13.95, 13.95], [13.95, 0.05]];
+const DICE_POS: [number, number][] = [[0.08, 2.25], [0.08, 11.25], [13.42, 11.25], [13.42, 2.25]];
 
 interface S {
   players: number[];
@@ -128,8 +128,8 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   }
 
   async function move(t: number, base?: S) {
-    const st0 = base ?? ref.current!;
-    if (busy.current || !st0.rolled || !movable(st0, st0.dice).includes(t)) return;
+    const st0 = base ?? ref.current;
+    if (!st0 || busy.current || !st0.rolled || !movable(st0, st0.dice).includes(t)) return;
     busy.current = true;
     const pl = st0.turn;
     let p = st0.tokens[pl][t];
@@ -249,7 +249,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
           const active = canRollLudo(pl, cur, s.rolled, rolling, s.players);
           const [r, c] = DICE_POS[pl];
           return (
-            <div key={`die-${pl}`} className="absolute z-30" style={{ top: pct(r), left: pct(c), width: pct(1.0), height: pct(1.0), transform: `translate(${c > 7 ? "-100%" : "0"}, ${r > 7 ? "-100%" : "0"})` }}>
+            <div key={`die-${pl}`} className="absolute z-30" style={{ top: pct(r), left: pct(c), width: pct(1.5), height: pct(1.5) }}>
               <Dice value={faces[pl]} rolling={rolling && pl === cur} disabled={!active} label={`Roll ${NAMES[pl]} dice`} onRoll={() => void roll(pl)}
                 className={cn("h-full w-full p-0.5", active && "ring-4 ring-secondary animate-bob", !s.players.includes(pl) && "opacity-25")} />
             </div>

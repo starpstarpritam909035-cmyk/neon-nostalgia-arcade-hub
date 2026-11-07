@@ -13,4 +13,7 @@
 - Game engines live in src/games/* and share the `GameProps` contract from src/lib/store.ts (initial/onSave/onGameOver) so the hub can auto-save, resume, and show the interstitial uniformly.
 - Themes are CSS-variable sets keyed by `data-theme` on <html> in src/styles.css; games read colors from tokens (canvas via getComputedStyle) so every theme reskins all games.
 - Audio is synthesized with Web Audio in src/lib/audio.ts (no audio files) to keep the app fully offline.
+- Audio profiles and track definitions live in src/lib/audio-profiles.ts; shared Settings drives both audio and visual themes so switches apply uniformly.
+- Shared Dice controls and pure game-rules helpers support both race games; turn permissions are enforced inside roll handlers, not just disabled controls.
+- Core game boards use shared game-stage/game-board sizing utilities so theme changes never change their geometry.
 - tsconfig disables noUncheckedIndexedAccess: board/grid game code indexes arrays heavily and the checks added noise without catching real bugs.

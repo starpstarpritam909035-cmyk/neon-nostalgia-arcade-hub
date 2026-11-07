@@ -36,7 +36,8 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
   const draw = () => {
     const cv = canvas.current;
     if (!cv) return;
-    const g = cv.getContext("2d")!;
+    const g = cv.getContext("2d");
+    if (!g) return;
     const cs = getComputedStyle(document.documentElement);
     const v = (n: string) => cs.getPropertyValue(n).trim();
     const sz = cv.width / N;
@@ -74,6 +75,14 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
   useEffect(() => {
     draw();
   });
+
+  useEffect(() => {
+    const observer = new MutationObserver(draw);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const pause = () => { if (document.hidden) setRunning(false); };
+    document.addEventListener("visibilitychange", pause);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", pause); };
+  }, []);
 
   useEffect(() => {
     if (!running) return;

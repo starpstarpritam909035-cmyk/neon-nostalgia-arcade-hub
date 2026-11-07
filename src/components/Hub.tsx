@@ -25,12 +25,15 @@ import Carrom from "@/games/Carrom";
 import Solitaire from "@/games/Solitaire";
 import Hearts from "@/games/Hearts";
 import Spades from "@/games/Spades";
+import SnakesLadders from "@/games/SnakesLadders";
+import { MUSIC_TRACKS } from "@/lib/audio-profiles";
+import { Settings2 } from "lucide-react";
 
 type Screen = { k: "splash" } | { k: "hub" } | { k: "cards" } | { k: "settings" } | { k: "game"; id: GameId; initial?: unknown };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const GAMES: Record<GameId, React.ComponentType<any>> = { ludo: Ludo, chess: Chess, snake: Snake, carrom: Carrom, solitaire: Solitaire, hearts: Hearts, spades: Spades };
-const ICONS: Record<GameId, string> = { ludo: "🎲", chess: "♛", snake: "🐍", carrom: "🎯", solitaire: "🂡", hearts: "♥", spades: "♠" };
+const GAMES: Record<GameId, React.ComponentType<any>> = { ludo: Ludo, "snakes-ladders": SnakesLadders, chess: Chess, snake: Snake, carrom: Carrom, solitaire: Solitaire, hearts: Hearts, spades: Spades };
+const ICONS: Record<GameId, string> = { ludo: "🎲", "snakes-ladders": "🪜", chess: "♛", snake: "🐍", carrom: "🎯", solitaire: "🂡", hearts: "♥", spades: "♠" };
 const THEMES: { id: ThemeId; name: string; desc: string }[] = [
   { id: "retro", name: "90s Era", desc: "Neon pixel retro" },
   { id: "futuristic", name: "Futuristic", desc: "Cyberpunk grids" },
@@ -45,6 +48,7 @@ export function Hub() {
   const [screen, setScreen] = useState<Screen>({ k: "splash" });
   const [slot, setSlot] = useState<SaveSlot | null>(null);
   const [over, setOver] = useState<{ id: GameId; r: GameResult } | null>(null);
+  const [gameSettings, setGameSettings] = useState(false);
 
   useEffect(() => {
     setSettings(loadSettings());
@@ -89,7 +93,7 @@ export function Hub() {
 
   return (
     <div className="bg-app min-h-screen">
-      <div className="mx-auto flex min-h-screen max-w-md flex-col">
+      <div className={cn("mx-auto flex min-h-screen w-full flex-col", screen.k === "game" ? "max-w-6xl" : "max-w-xl")}>
         {screen.k === "splash" && <Splash />}
         {screen.k === "hub" && (
           <Dashboard
@@ -114,7 +118,10 @@ export function Hub() {
         {screen.k === "settings" && <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />}
         {screen.k === "game" && (
           <div className="flex-1 pb-6">
-            <Header title={GAME_NAMES[screen.id]} onBack={home} right={<span className="text-[10px] text-muted-foreground">Auto-saved</span>} />
+            <Header title={GAME_NAMES[screen.id]} onBack={home} right={<Btn variant="ghost" className="p-2" aria-label="Game settings" title="Music and theme settings" onClick={() => setGameSettings(true)}><Settings2 size={20} /></Btn>} />
+            <div className="flex flex-wrap justify-center gap-2 px-2 pb-3">
+              {(["snake", "snakes-ladders", "ludo"] as GameId[]).map((id) => <Btn key={id} variant={screen.id === id ? "secondary" : "ghost"} className="px-2 py-2 text-xs" onClick={() => { if (screen.id !== id) open(id); }}>{GAME_NAMES[id]}</Btn>)}
+            </div>
             {(() => {
               const G = GAMES[screen.id];
               return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} />;
@@ -122,6 +129,9 @@ export function Hub() {
           </div>
         )}
       </div>
+      {gameSettings && <div className="fixed inset-0 z-50 overflow-y-auto bg-background" role="dialog" aria-modal="true" aria-label="Music and theme settings">
+        <div className="mx-auto max-w-xl"><SettingsScreen settings={settings} setSettings={setSettings} onBack={() => setGameSettings(false)} /></div>
+      </div>}
       {over && (
         <Interstitial
           result={over.r}
@@ -154,13 +164,13 @@ function Splash() {
 
 function GameTile({ id, onClick, sub, wide }: { id: GameId | "cards"; onClick: () => void; sub?: string; wide?: boolean }) {
   return (
-    <button onClick={onClick} className={cn("panel group flex items-center gap-3 p-4 text-left transition active:scale-95 hover:glow", wide && "col-span-2")}>
+    <Btn variant="ghost" onClick={onClick} className={cn("panel group flex items-center gap-3 p-4 text-left transition active:scale-95 hover:glow", wide && "col-span-2")}>
       <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-2xl text-primary-foreground">{id === "cards" ? "🃏" : ICONS[id]}</span>
       <span>
         <span className="block font-display text-[11px]">{id === "cards" ? "Card Games" : GAME_NAMES[id]}</span>
         {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </span>
-    </button>
+    </Btn>
   );
 }
 
@@ -198,9 +208,10 @@ function Dashboard({
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 p-4">
-        <GameTile id="ludo" onClick={() => onOpen("ludo")} sub="Pass & play" />
+        <GameTile id="snake" onClick={() => onOpen("snake")} sub="Classic arcade" wide />
+        <GameTile id="snakes-ladders" onClick={() => onOpen("snakes-ladders")} sub="Race to 100" wide />
+        <GameTile id="ludo" onClick={() => onOpen("ludo")} sub="Four home dice" wide />
         <GameTile id="chess" onClick={() => onOpen("chess")} sub="2 players" />
-        <GameTile id="snake" onClick={() => onOpen("snake")} sub="Arcade" />
         <GameTile id="carrom" onClick={() => onOpen("carrom")} sub="2 players" />
         <GameTile id="cards" onClick={onCards} sub="Solitaire · Hearts · Spades" wide />
       </div>
@@ -244,18 +255,18 @@ function Interstitial({ result, game, onClose }: { result: GameResult; game: str
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button onClick={() => onChange(!on)} className="flex w-full items-center justify-between py-2" role="switch" aria-checked={on}>
+    <Btn variant="ghost" onClick={() => onChange(!on)} className="flex w-full items-center justify-between border-0 bg-transparent px-0 py-2" role="switch" aria-label={label} aria-checked={on}>
       <span className="font-bold">{label}</span>
       <span className={cn("relative h-7 w-12 rounded-full transition", on ? "bg-primary" : "bg-muted")}>
         <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-foreground transition-all", on ? "left-6" : "left-1")} />
       </span>
-    </button>
+    </Btn>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="panel p-4">
+    <section className="border-b border-border py-4">
       <h2 className="mb-3 font-display text-[11px] text-secondary">{title}</h2>
       {children}
     </section>
@@ -291,7 +302,7 @@ function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings;
         <Section title="Change Themes">
           <div className="grid grid-cols-2 gap-2">
             {THEMES.map((t) => (
-              <button
+              <Btn variant="ghost"
                 key={t.id}
                 data-theme={t.id}
                 onClick={() => up({ theme: t.id })}
@@ -299,13 +310,25 @@ function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings;
               >
                 <span className="block font-display text-[10px] text-title">{t.name}</span>
                 <span className="text-[11px] text-muted-foreground">{t.desc}</span>
-              </button>
+              </Btn>
             ))}
           </div>
         </Section>
-        <Section title="Sound Controls">
-          <Toggle label="🎵 Music" on={settings.music} onChange={(v) => up({ music: v })} />
-          <Toggle label="🔊 SFX" on={settings.sfx} onChange={(v) => up({ sfx: v })} />
+        <Section title="Music & Sound">
+          <Toggle label="Music" on={settings.music} onChange={(v) => up({ music: v })} />
+          <label className="my-3 block text-sm font-bold">Background track
+            <select aria-label="Background track" value={settings.musicTrack} onChange={(e) => up({ musicTrack: e.target.value as Settings["musicTrack"] })} className="mt-2 w-full rounded-lg border-2 border-border bg-muted p-3 text-foreground">
+              {MUSIC_TRACKS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </label>
+          <label className="my-4 block text-sm font-bold">Music volume <span className="float-right text-muted-foreground">{settings.musicVolume}%</span>
+            <input aria-label="Music volume" className="mt-3 w-full accent-primary" type="range" min={0} max={100} value={settings.musicVolume} onChange={(e) => up({ musicVolume: +e.target.value })} />
+          </label>
+          <Toggle label="SFX" on={settings.sfx} onChange={(v) => up({ sfx: v })} />
+          <label className="my-4 block text-sm font-bold">SFX volume <span className="float-right text-muted-foreground">{settings.sfxVolume}%</span>
+            <input aria-label="SFX volume" className="mt-3 w-full accent-primary" type="range" min={0} max={100} value={settings.sfxVolume} onChange={(e) => up({ sfxVolume: +e.target.value })} />
+          </label>
+          <Btn variant="secondary" className="w-full" onClick={() => import("@/lib/audio").then(({ sfx }) => sfx.dice())}>♫ Preview dice sound</Btn>
         </Section>
         <Section title="Game Reports">
           <div className="grid grid-cols-4 gap-y-2 text-sm">
