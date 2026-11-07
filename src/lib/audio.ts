@@ -1,6 +1,13 @@
+import { AUDIO_PROFILES, MUSIC_TRACKS } from "./audio-profiles";
+import type { MusicTrack, ThemeId } from "./store";
+
 let ctx: AudioContext | null = null;
 let sfxOn = true;
 let musicOn = false;
+let theme: ThemeId = "retro";
+let track: MusicTrack = "arcade";
+let sfxVol = 0.75;
+let musicVol = 0.4;
 let musicTimer: ReturnType<typeof setInterval> | null = null;
 
 function ac(): AudioContext | null {
@@ -13,14 +20,13 @@ function ac(): AudioContext | null {
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
-
 export function unlockAudio() {
   ac();
 }
 
-function tone(f: number, d: number, type: OscillatorType = "sine", v = 0.2, when = 0, to?: number) {
+function tone(f: number, d: number, type: OscillatorType = "sine", v = 0.2, when = 0, to?: number, bus = sfxVol) {
   const c = ac();
-  if (!c) return;
+  if (!c || bus <= 0) return;
   const t = c.currentTime + when;
   const o = c.createOscillator();
   const g = c.createGain();
@@ -28,16 +34,15 @@ function tone(f: number, d: number, type: OscillatorType = "sine", v = 0.2, when
   o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(v, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * bus), t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   o.connect(g).connect(c.destination);
   o.start(t);
   o.stop(t + d + 0.05);
 }
-
 function noise(d: number, v: number, when = 0, freq = 2000) {
   const c = ac();
-  if (!c) return;
+  if (!c || sfxVol <= 0) return;
   const t = c.currentTime + when;
   const len = Math.max(1, Math.floor(c.sampleRate * d));
   const buf = c.createBuffer(1, len, c.sampleRate);
@@ -49,94 +54,77 @@ function noise(d: number, v: number, when = 0, freq = 2000) {
   f.type = "bandpass";
   f.frequency.value = freq;
   const g = c.createGain();
-  g.gain.value = v;
+  g.gain.value = v * sfxVol;
   s.connect(f).connect(g).connect(c.destination);
   s.start(t);
 }
-
-function wah(f: number, to: number, d: number, when: number) {
-  const c = ac();
-  if (!c) return;
-  const t = c.currentTime + when;
-  const o = c.createOscillator();
-  const lfo = c.createOscillator();
-  const lg = c.createGain();
-  const g = c.createGain();
-  const filt = c.createBiquadFilter();
-  o.type = "sawtooth";
-  o.frequency.setValueAtTime(f, t);
-  o.frequency.linearRampToValueAtTime(to, t + d);
-  lfo.frequency.value = 7;
-  lg.gain.value = d > 0.5 ? 9 : 0;
-  lfo.connect(lg).connect(o.frequency);
-  filt.type = "lowpass";
-  filt.frequency.setValueAtTime(400, t);
-  filt.frequency.linearRampToValueAtTime(1800, t + 0.1);
-  filt.frequency.linearRampToValueAtTime(500, t + d);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.18, t + 0.04);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(filt).connect(g).connect(c.destination);
-  o.start(t);
-  lfo.start(t);
-  o.stop(t + d + 0.05);
-  lfo.stop(t + d + 0.05);
+/** Heavy "Thampi Bass": deep sub drop plus a punchy low thump. */
+function thampi(when = 0, strength = 1) {
+  const p = AUDIO_PROFILES[theme];
+  tone(p.bass * 2.2, 0.7, "sine", 0.9 * strength, when, p.bass * 0.55);
+  tone(p.bass, 0.45, p.wave === "sine" ? "triangle" : p.wave, 0.22 * strength, when, p.bass * 0.7);
+  noise(0.08, 0.45 * strength, when, 120);
 }
-
 const guard = (fn: () => void) => () => {
   if (sfxOn) fn();
 };
+const pf = () => AUDIO_PROFILES[theme];
 
 export const sfx = {
-  click: guard(() => tone(700, 0.06, "square", 0.06)),
+  click: guard(() => tone(620 * pf().pitch, 0.05, pf().wave, 0.04)),
   dice: guard(() => {
-    for (let i = 0; i < 7; i++) noise(0.05, 0.6, i * 0.065, 1500 + Math.random() * 3000);
-    tone(120, 0.5, "sine", 0.8, 0.48, 35);
-    noise(0.15, 0.7, 0.48, 160);
+    for (let i = 0; i < 6; i++) noise(0.045, 0.45, i * 0.06, (1200 + Math.random() * 2400) * pf().pitch);
+    thampi(0.42, 1.1);
   }),
   move: guard(() => {
-    tone(1500, 0.03, "square", 0.06);
-    noise(0.04, 0.3, 0, 5000);
+    thampi(0, 0.42);
+    tone(900 * pf().pitch, 0.025, pf().wave, 0.04);
   }),
   capture: guard(() => {
-    tone(320, 0.18, "sawtooth", 0.15, 0, 70);
-    noise(0.15, 0.5, 0, 700);
+    thampi(0, 1.2);
+    tone(260 * pf().pitch, 0.25, "sawtooth", 0.12, 0, 55);
   }),
   fail: guard(() => {
-    wah(392, 370, 0.3, 0);
-    wah(370, 349, 0.3, 0.35);
-    wah(349, 330, 0.3, 0.7);
-    wah(330, 290, 1.0, 1.05);
+    thampi(0, 1.1);
+    [392, 370, 349, 294].forEach((f, i) => tone(f * pf().pitch, i === 3 ? 0.8 : 0.3, pf().wave, 0.1, i * 0.32, f * pf().pitch * 0.94));
   }),
-  win: guard(() => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, "triangle", 0.2, i * 0.11))),
-  card: guard(() => noise(0.07, 0.4, 0, 3200)),
-  coin: guard(() => tone(950, 0.06, "triangle", 0.15)),
+  win: guard(() => {
+    thampi(0, 1);
+    [523, 659, 784, 1047].forEach((f, i) => tone(f * pf().pitch, 0.3, pf().wave, 0.13, 0.1 + i * 0.11));
+  }),
+  card: guard(() => noise(0.07, 0.35, 0, 3200 * pf().pitch)),
+  coin: guard(() => {
+    thampi(0, 0.55);
+    tone(950 * pf().pitch, 0.06, pf().wave, 0.1);
+  }),
 };
 
-const MELODY = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1047, 988, 784, 659, 587];
-const BASS = [131, 175, 131, 196];
-
 function startMusic() {
-  if (musicTimer) return;
+  stopMusic();
   let step = 0;
   musicTimer = setInterval(() => {
     const c = ac();
     if (!c || c.state !== "running") return;
-    tone(MELODY[step % MELODY.length], 0.16, "square", 0.025);
-    if (step % 4 === 0) tone(BASS[(step / 4) % BASS.length], 0.4, "triangle", 0.06);
+    const notes = (MUSIC_TRACKS.find((t) => t.id === track) ?? MUSIC_TRACKS[0]).notes;
+    const p = pf();
+    tone(notes[step % notes.length] * p.pitch, 0.15, p.wave, 0.035, 0, undefined, musicVol);
+    if (step % 4 === 0) tone(p.bass * 2, 0.42, "sine", 0.22, 0, p.bass, musicVol);
     step++;
-  }, 190);
+  }, pf().beat);
 }
 function stopMusic() {
   if (musicTimer) clearInterval(musicTimer);
   musicTimer = null;
 }
 
-export function setAudio(opts: { sfx: boolean; music: boolean }) {
+export function setAudio(opts: { sfx: boolean; music: boolean; theme?: ThemeId; musicTrack?: MusicTrack; musicVolume?: number; sfxVolume?: number }) {
+  const restart = opts.music !== musicOn || opts.theme !== theme || opts.musicTrack !== track;
   sfxOn = opts.sfx;
-  if (opts.music !== musicOn || (opts.music && !musicTimer)) {
-    musicOn = opts.music;
-    if (musicOn) startMusic();
-    else stopMusic();
-  }
+  musicOn = opts.music;
+  theme = opts.theme ?? theme;
+  track = opts.musicTrack ?? track;
+  sfxVol = (opts.sfxVolume ?? 75) / 100;
+  musicVol = (opts.musicVolume ?? 40) / 100;
+  if (!musicOn || musicVol <= 0) stopMusic();
+  else if (restart || !musicTimer) startMusic();
 }
