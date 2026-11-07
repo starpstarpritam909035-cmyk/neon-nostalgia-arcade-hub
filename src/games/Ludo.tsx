@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
 import { Btn, StarLogo } from "@/components/ui-kit";
+import { Dice } from "@/components/Dice";
+import { canMoveLudo, canRollLudo } from "@/lib/game-rules";
 import { cn } from "@/lib/utils";
 
 const TRACK: [number, number][] = [
@@ -24,6 +26,7 @@ const COLORS = ["bg-p1", "bg-p2", "bg-p3", "bg-p4"];
 const TEXT = ["text-p1", "text-p2", "text-p3", "text-p4"];
 const NAMES = ["Red", "Green", "Yellow", "Blue"];
 const SLOTS: [number, number][] = [[1.5, 1.5], [1.5, 4.5], [4.5, 1.5], [4.5, 4.5]];
+const DICE_POS: [number, number][] = [[0.08, 2.25], [0.08, 11.25], [13.42, 11.25], [13.42, 2.25]];
 
 interface S {
   players: number[];
@@ -46,23 +49,10 @@ function cellOf(pl: number, t: number, p: number): [number, number] {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function Pips({ n }: { n: number }) {
-  const map: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-  return (
-    <div className="grid h-full w-full grid-cols-3 grid-rows-3 p-1.5">
-      {Array.from({ length: 9 }, (_, i) => (
-        <span key={i} className="flex items-center justify-center">
-          {map[n]?.includes(i) && <span className="h-2.5 w-2.5 rounded-full bg-suit-black" />}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   const [s, setS] = useState<S | null>(initial ?? null);
   const [rolling, setRolling] = useState(false);
-  const [face, setFace] = useState(1);
+  const [faces, setFaces] = useState([1, 1, 1, 1]);
   const busy = useRef(false);
   const ref = useRef(s);
   ref.current = s;
@@ -99,7 +89,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
 
   const cur = s.turn;
   const movable = (st: S, d: number) =>
-    st.tokens[st.turn].map((p, i) => ((p < 0 && d === 6) || (p >= 0 && p + d <= 56) ? i : -1)).filter((i) => i >= 0);
+    st.tokens[st.turn].map((p, i) => (canMoveLudo(p, d) ? i : -1)).filter((i) => i >= 0);
 
   function nextTurn(st: S): S {
     const idx = st.players.indexOf(st.turn);
@@ -110,17 +100,17 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
     return st;
   }
 
-  async function roll() {
-    if (busy.current || !s || s.rolled) return;
+  async function roll(player: number) {
+    if (!s || !canRollLudo(player, s.turn, s.rolled, busy.current, s.players)) return;
     busy.current = true;
     setRolling(true);
     sfx.dice();
     for (let i = 0; i < 8; i++) {
-      setFace(1 + Math.floor(Math.random() * 6));
+      setFaces((f) => f.map((v, i) => (i === player ? 1 + Math.floor(Math.random() * 6) : v)));
       await sleep(70);
     }
     const d = 1 + Math.floor(Math.random() * 6);
-    setFace(d);
+    setFaces((f) => f.map((v, i) => (i === player ? d : v)));
     setRolling(false);
     const st = { ...s, dice: d, rolled: true };
     setS(st);
@@ -138,8 +128,8 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   }
 
   async function move(t: number, base?: S) {
-    const st0 = base ?? ref.current!;
-    if (busy.current || !st0.rolled || !movable(st0, st0.dice).includes(t)) return;
+    const st0 = base ?? ref.current;
+    if (!st0 || busy.current || !st0.rolled || !movable(st0, st0.dice).includes(t)) return;
     busy.current = true;
     const pl = st0.turn;
     let p = st0.tokens[pl][t];
@@ -170,7 +160,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
               return q;
             });
         if (hit) {
-          sfx.fail();
+          sfx.capture();
           bonus = true;
           st = { ...st, tokens };
         }
@@ -209,12 +199,12 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
     });
 
   return (
-    <div className="flex flex-col items-center gap-3 px-2">
-      <div className="panel flex w-full items-center justify-between px-3 py-2">
+    <div className="game-stage">
+      <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between px-3 py-2">
         <span className={cn("font-bold", TEXT[cur])}>● {NAMES[cur]}'s turn</span>
-        <span className="text-xs text-muted-foreground">{s.rolled ? (canMove.length ? "Tap a token" : "No moves") : "Roll the dice"}</span>
+        <span className="text-xs text-muted-foreground">{s.rolled ? (canMove.length ? "Tap a token" : "No moves") : "Roll your home dice"}</span>
       </div>
-      <div className="relative aspect-square w-full max-w-md overflow-hidden rounded-lg border-4 border-border bg-board glow">
+      <div className="game-board relative overflow-hidden rounded-lg border-4 border-border bg-board glow">
         {/* track cells */}
         {TRACK.map(([r, c], i) => (
           <div
@@ -255,6 +245,16 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
           }}
         />
         {/* tokens */}
+        {[0, 1, 2, 3].map((pl) => {
+          const active = canRollLudo(pl, cur, s.rolled, rolling, s.players);
+          const [r, c] = DICE_POS[pl];
+          return (
+            <div key={`die-${pl}`} className="absolute z-30" style={{ top: pct(r), left: pct(c), width: pct(1.5), height: pct(1.5) }}>
+              <Dice value={faces[pl]} rolling={rolling && pl === cur} disabled={!active} label={`Roll ${NAMES[pl]} dice`} onRoll={() => void roll(pl)}
+                className={cn("h-full w-full p-0.5", active && "ring-4 ring-secondary animate-bob", !s.players.includes(pl) && "opacity-25")} />
+            </div>
+          );
+        })}
         {placed.map(({ pl, t, r, c, off }) => {
           const can = pl === cur && canMove.includes(t);
           return (
@@ -279,15 +279,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
           );
         })}
       </div>
-      <button
-        onClick={() => void roll()}
-        disabled={s.rolled || rolling}
-        className={cn("h-20 w-20 rounded-2xl border-4 border-board-line bg-card-face shadow-xl transition disabled:opacity-70", rolling && "animate-dice")}
-        aria-label="Roll dice"
-      >
-        <Pips n={face} />
-      </button>
-      <p className="text-xs text-muted-foreground">Roll a 6 to leave home · 6 or capture = bonus roll · ★ = safe</p>
+      <p className="text-xs text-muted-foreground">Roll the dice beside your home · 6 or capture = bonus roll · ★ = safe</p>
     </div>
   );
 }

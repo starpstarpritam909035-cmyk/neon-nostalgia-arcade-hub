@@ -36,7 +36,8 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
   const draw = () => {
     const cv = canvas.current;
     if (!cv) return;
-    const g = cv.getContext("2d")!;
+    const g = cv.getContext("2d");
+    if (!g) return;
     const cs = getComputedStyle(document.documentElement);
     const v = (n: string) => cs.getPropertyValue(n).trim();
     const sz = cv.width / N;
@@ -74,6 +75,14 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
   useEffect(() => {
     draw();
   });
+
+  useEffect(() => {
+    const observer = new MutationObserver(draw);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const pause = () => { if (document.hidden) setRunning(false); };
+    document.addEventListener("visibilitychange", pause);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", pause); };
+  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -131,19 +140,19 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
   const touch = useRef<P | null>(null);
 
   return (
-    <div className="flex flex-col items-center gap-3 px-3">
-      <div className="panel flex w-full items-center justify-between px-4 py-2 font-bold">
+    <div className="game-stage">
+      <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between px-4 py-2 font-bold">
         <span>Score: {score}</span>
         <Btn variant="ghost" className="px-3 py-1 text-xs" onClick={() => setRunning((r) => !r)}>
           {running ? "Pause" : "Play"}
         </Btn>
       </div>
-      <div className="relative w-full max-w-md">
+      <div className="game-board relative">
         <canvas
           ref={canvas}
-          width={400}
-          height={400}
-          className="aspect-square w-full touch-none rounded-lg border-4 border-border glow"
+          width={720}
+          height={720}
+          className="h-full w-full touch-none rounded-lg border-4 border-border glow"
           onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
           onTouchEnd={(e) => {
             if (!touch.current) return;
