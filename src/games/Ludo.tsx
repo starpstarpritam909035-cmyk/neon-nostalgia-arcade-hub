@@ -251,7 +251,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
           return (
             <div key={`die-${pl}`} className="absolute z-30" style={{ top: pct(r), left: pct(c), width: pct(1.5), height: pct(1.5) }}>
               <Dice value={faces[pl]} rolling={rolling && pl === cur} disabled={!active} label={`Roll ${NAMES[pl]} dice`} onRoll={() => void roll(pl)}
-                className={cn("h-full w-full p-0.5", active && "ring-4 ring-secondary animate-bob", !s.players.includes(pl) && "opacity-25")} />
+                className={cn("h-full w-full p-0.5", active && "ring-4 ring-secondary", !s.players.includes(pl) && "opacity-25")} />
             </div>
           );
         })}

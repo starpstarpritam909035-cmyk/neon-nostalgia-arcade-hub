@@ -210,12 +210,16 @@
 @utility animate-splash { animation: splash-in 1s ease-out both; }
 @utility animate-bob { animation: bob 1s ease-in-out infinite; }
 @utility game-stage {
-  --board-size: min(96vw, calc(100dvh - 190px), 820px);
-  display: flex; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding-inline: 0.5rem;
+  --board-size: min(96vw, calc(100dvh - 270px), 820px);
+  display: flex; width: 100%; min-height: calc(100dvh - 125px); flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding-inline: 0.5rem;
 }
 @utility game-board { width: var(--board-size); height: var(--board-size); flex: none; margin-inline: auto; }
 @utility game-die { display: block; padding: 0.35rem; background: var(--card-face); border-color: var(--board-line); color: var(--suit-black); }
 @utility die-pip { width: 28%; height: 28%; min-width: 4px; min-height: 4px; border-radius: 9999px; background: var(--suit-black); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
 
 @layer base {
   * { border-color: var(--color-border); }

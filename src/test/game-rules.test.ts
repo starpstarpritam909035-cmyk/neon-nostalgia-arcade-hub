@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canMoveLudo, canRollLudo, ladderMove } from "@/lib/game-rules";
+import { AUDIO_PROFILES, MUSIC_TRACKS } from "@/lib/audio-profiles";
 
 describe("game rules", () => {
   it("only lets the active Ludo player roll their own dice", () => {
@@ -9,6 +10,22 @@ describe("game rules", () => {
   it("requires a 6 to leave the Ludo home", () => {
     expect(canMoveLudo(-1, 5)).toBe(false);
     expect(canMoveLudo(-1, 6)).toBe(true);
+  });
+  it("never moves a Ludo token already at the finish", () => {
+    expect(canMoveLudo(56, 1)).toBe(false);
+    expect(canMoveLudo(55, 1)).toBe(true);
+  });
+  it("blocks Ludo dice once rolled or during a roll", () => {
+    expect(canRollLudo(0, 0, true, false, [0, 1, 2, 3])).toBe(false);
+    expect(canRollLudo(0, 0, false, true, [0, 1, 2, 3])).toBe(false);
+  });
+  it("uses a distinct deep bass profile for every theme", () => {
+    expect(Object.values(AUDIO_PROFILES).map((p) => p.bass)).toEqual([58, 42, 72, 65]);
+    expect(new Set(Object.values(AUDIO_PROFILES).map((p) => p.wave)).size).toBe(4);
+  });
+  it("offers four different background tracks", () => {
+    expect(MUSIC_TRACKS.map((t) => t.id)).toEqual(["arcade", "night-drive", "forest", "festival"]);
+    expect(new Set(MUSIC_TRACKS.map((t) => t.notes.join())).size).toBe(4);
   });
   it("needs an exact roll to reach 100", () => {
     expect(ladderMove(98, 3).destination).toBe(98);
