@@ -215,7 +215,7 @@
 }
 @utility game-board { width: var(--board-size); height: var(--board-size); flex: none; margin-inline: auto; }
 @utility game-die { display: block; padding: 0.35rem; background: var(--card-face); border-color: var(--board-line); color: var(--suit-black); }
-@utility die-pip { width: 28%; height: 28%; min-width: 4px; min-height: 4px; border-radius: 9999px; background: var(--suit-black); }
+@utility die-pip { width: 60%; height: 60%; min-width: 4px; min-height: 4px; border-radius: 9999px; background: var(--suit-black); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
