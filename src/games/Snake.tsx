@@ -97,7 +97,7 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
       if (hit) {
         dead.current = true;
         setRunning(false);
-        sfx.fail();
+        sfx.death();
         onGameOver({ won: s.score >= 20, score: s.score, message: `You crashed! Score: ${s.score}` });
         return;
       }

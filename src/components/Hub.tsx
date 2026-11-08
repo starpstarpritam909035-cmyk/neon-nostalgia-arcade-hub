@@ -26,7 +26,7 @@ import Solitaire from "@/games/Solitaire";
 import Hearts from "@/games/Hearts";
 import Spades from "@/games/Spades";
 import SnakesLadders from "@/games/SnakesLadders";
-import { MUSIC_TRACKS } from "@/lib/audio-profiles";
+import { DEATH_SOUNDS, DICE_SOUNDS, MUSIC_TRACKS } from "@/lib/audio-profiles";
 import { Settings2 } from "lucide-react";
 
 type Screen = { k: "splash" } | { k: "hub" } | { k: "cards" } | { k: "settings" } | { k: "game"; id: GameId; initial?: unknown };
@@ -117,14 +117,14 @@ export function Hub() {
         )}
         {screen.k === "settings" && <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />}
         {screen.k === "game" && (
-          <div className="flex-1 pb-6">
+          <div className="game-experience flex-1 pb-6" data-game={screen.id}>
             <Header title={GAME_NAMES[screen.id]} onBack={home} right={<Btn variant="ghost" className="p-2" aria-label="Game settings" title="Music and theme settings" onClick={() => setGameSettings(true)}><Settings2 size={20} /></Btn>} />
             <div className="flex flex-wrap justify-center gap-2 px-2 pb-3">
-              {(["snake", "snakes-ladders", "ludo"] as GameId[]).map((id) => <Btn key={id} variant={screen.id === id ? "secondary" : "ghost"} className="px-2 py-2 text-xs" onClick={() => { if (screen.id !== id) open(id); }}>{GAME_NAMES[id]}</Btn>)}
+              {(["snake", "snakes-ladders", "ludo", "carrom"] as GameId[]).map((id) => <Btn key={id} variant={screen.id === id ? "secondary" : "ghost"} className="px-2 py-2 text-xs" onClick={() => { if (screen.id !== id) open(id); }}>{GAME_NAMES[id]}</Btn>)}
             </div>
             {(() => {
               const G = GAMES[screen.id];
-              return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} />;
+              return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} paused={gameSettings || !!over} />;
             })()}
           </div>
         )}
@@ -212,7 +212,7 @@ function Dashboard({
         <GameTile id="snakes-ladders" onClick={() => onOpen("snakes-ladders")} sub="Race to 100" wide />
         <GameTile id="ludo" onClick={() => onOpen("ludo")} sub="Four home dice" wide />
         <GameTile id="chess" onClick={() => onOpen("chess")} sub="2 players" />
-        <GameTile id="carrom" onClick={() => onOpen("carrom")} sub="2 players" />
+        <GameTile id="carrom" onClick={() => onOpen("carrom")} sub="4 modes · 5 skins" />
         <GameTile id="cards" onClick={onCards} sub="Solitaire · Hearts · Spades" wide />
       </div>
       <div className="mt-auto p-3">
@@ -329,6 +329,22 @@ function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings;
             <input aria-label="SFX volume" className="mt-3 w-full accent-primary" type="range" min={0} max={100} value={settings.sfxVolume} onChange={(e) => up({ sfxVolume: +e.target.value })} />
           </label>
           <Btn variant="secondary" className="w-full" onClick={() => import("@/lib/audio").then(({ sfx }) => sfx.dice())}>♫ Preview dice sound</Btn>
+        </Section>
+        <Section title="Audio Options">
+          <label className="mb-4 block text-sm font-bold">Death sound
+            <select aria-label="Death sound" value={settings.deathSound} onChange={(e) => up({ deathSound: e.target.value as Settings["deathSound"] })} className="mt-2 w-full rounded-lg border-2 border-border bg-muted p-3 text-foreground">
+              {DEATH_SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <label className="mb-4 block text-sm font-bold">Dice sound
+            <select aria-label="Dice sound" value={settings.diceSound} onChange={(e) => up({ diceSound: e.target.value as Settings["diceSound"] })} className="mt-2 w-full rounded-lg border-2 border-border bg-muted p-3 text-foreground">
+              {DICE_SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn variant="ghost" onClick={() => import("@/lib/audio").then(({ sfx }) => sfx.death())}>♫ Death</Btn>
+            <Btn variant="ghost" onClick={() => import("@/lib/audio").then(({ sfx }) => sfx.dice())}>♫ Dice</Btn>
+          </div>
         </Section>
         <Section title="Game Reports">
           <div className="grid grid-cols-4 gap-y-2 text-sm">

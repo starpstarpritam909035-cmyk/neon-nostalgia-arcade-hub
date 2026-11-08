@@ -1,4 +1,10 @@
-import type { MusicTrack, ThemeId } from "./store";
+import type { DeathSound, DiceSound, MusicTrack, ThemeId } from "./store";
+export const DEATH_SOUNDS: { id: DeathSound; name: string }[] = [
+  { id: "funny", name: "Funny Death Mode" }, { id: "serious", name: "Serious Death Mode" },
+];
+export const DICE_SOUNDS: { id: DiceSound; name: string }[] = [
+  { id: "thampi", name: "Heavy Thampi Bass" }, { id: "rattle", name: "Classic Dice Cup Rattle" }, { id: "digital", name: "Digital Tick" },
+];
 export const AUDIO_PROFILES: Record<ThemeId, { bass: number; pitch: number; wave: OscillatorType; beat: number }> = {
   retro: { bass: 58, pitch: 1, wave: "square", beat: 190 },
   futuristic: { bass: 42, pitch: 0.75, wave: "sawtooth", beat: 165 },
