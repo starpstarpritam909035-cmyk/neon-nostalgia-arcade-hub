@@ -78,7 +78,7 @@ export default function SnakesLadders({ initial, onSave, onGameOver }: GameProps
         <span className="font-bold">● {NAMES[s.turn]}'s turn</span>
         <span className="text-xs text-muted-foreground">Exact 100 wins · 6 rolls again</span>
       </div>
-      <div className="game-board relative grid grid-cols-10 overflow-hidden rounded-lg border-4 border-border bg-board">
+      <div className="game-board relative grid grid-cols-10 grid-rows-10 overflow-hidden rounded-lg border-4 border-border bg-board">
         {Array.from({ length: 100 }, (_, i) => {
           const n = 100 - i;
           const [r, c] = ladderCell(n);
@@ -91,11 +91,14 @@ export default function SnakesLadders({ initial, onSave, onGameOver }: GameProps
         <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" aria-hidden>
           {Object.entries(LADDERS).map(([a, b]) => {
             const [x1, y1] = center(+a), [x2, y2] = center(b);
-            return <g key={a} stroke="var(--secondary)" strokeWidth="1.3"><line x1={x1 - 1.5} y1={y1} x2={x2 - 1.5} y2={y2} /><line x1={x1 + 1.5} y1={y1} x2={x2 + 1.5} y2={y2} /></g>;
+            return <g key={a} stroke="var(--secondary)" strokeWidth="1.1">
+              <line x1={x1 - 1.5} y1={y1} x2={x2 - 1.5} y2={y2} /><line x1={x1 + 1.5} y1={y1} x2={x2 + 1.5} y2={y2} />
+              {Array.from({ length: 8 }, (_, i) => { const t = (i + 0.5) / 8; const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t; return <line key={i} x1={x - 1.5} y1={y} x2={x + 1.5} y2={y} />; })}
+            </g>;
           })}
           {Object.entries(SNAKES).map(([a, b]) => {
             const [x1, y1] = center(+a), [x2, y2] = center(b);
-            return <path key={a} d={`M${x1} ${y1} Q${(x1 + x2) / 2 + 9} ${(y1 + y2) / 2} ${x2} ${y2}`} fill="none" stroke="var(--primary)" strokeWidth="2.6" strokeLinecap="round" />;
+            return <g key={a}><path d={`M${x1} ${y1} Q${(x1 + x2) / 2 + 9} ${(y1 + y2) / 2} ${x2} ${y2}`} fill="none" stroke="var(--primary)" strokeWidth="2.6" strokeLinecap="round" /><ellipse cx={x1} cy={y1} rx="2.3" ry="1.7" fill="var(--primary)" /><circle cx={x1 - 0.8} cy={y1 - 0.3} r="0.35" fill="var(--board)" /><circle cx={x1 + 0.8} cy={y1 - 0.3} r="0.35" fill="var(--board)" /></g>;
           })}
         </svg>
         {s.pos.map((p, i) => {

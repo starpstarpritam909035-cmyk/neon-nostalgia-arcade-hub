@@ -5,7 +5,7 @@ export function Dice({ value, rolling, disabled, label, onRoll, className }: {
   value: number; rolling?: boolean; disabled?: boolean; label: string; onRoll: () => void; className?: string;
 }) {
   return <Btn variant="ghost" aria-label={label} title={label} disabled={disabled} onClick={onRoll}
-    className={cn("game-die", rolling && "animate-dice", className)}>
+    className={cn("game-die border-board-line bg-card-face text-suit-black disabled:opacity-70", rolling && "animate-dice", className)}>
     <span className="grid h-full w-full grid-cols-3 grid-rows-3" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => <span key={i} className="flex items-center justify-center">
         {PIPS[value]?.includes(i) && <span className="die-pip" />}
