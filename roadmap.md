@@ -4,3 +4,9 @@
 - [x] Give Ludo exactly four home-side dice with turn-specific interaction.
 - [x] Add theme-aware bass effects, background tracks, volumes and independent mute controls.
 - [x] Verify rules and the main flows on desktop and mobile.
+
+# Premium upgrade
+- [ ] Apply glass and CSS 3D presentation across all games without changing existing rules.
+- [ ] Add selectable death and dice audio in shared Settings.
+- [ ] Expand Carrom with four modes, five skins, transparent coins and five striker decals.
+- [ ] Test new rules, saved-match compatibility and desktop/mobile flows.
