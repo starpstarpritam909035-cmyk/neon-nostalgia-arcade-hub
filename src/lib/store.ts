@@ -1,6 +1,8 @@
 export type GameId = "ludo" | "snakes-ladders" | "chess" | "snake" | "carrom" | "solitaire" | "hearts" | "spades";
 export type ThemeId = "retro" | "futuristic" | "jungle" | "indian";
 export type MusicTrack = "arcade" | "night-drive" | "forest" | "festival";
+export type DeathSound = "funny" | "serious";
+export type DiceSound = "thampi" | "rattle" | "digital";
 
 export const GAME_NAMES: Record<GameId, string> = {
   ludo: "Ludo",
@@ -20,6 +22,8 @@ export interface Settings {
   musicTrack: MusicTrack;
   musicVolume: number;
   sfxVolume: number;
+  deathSound: DeathSound;
+  diceSound: DiceSound;
   name: string;
   avatar: string;
 }
@@ -37,9 +41,10 @@ export interface GameProps<S> {
   initial?: S;
   onSave: (s: S) => void;
   onGameOver: (r: GameResult) => void;
+  paused?: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: "retro", music: false, sfx: true, musicTrack: "arcade", musicVolume: 40, sfxVolume: 75, name: "Player 1", avatar: "🕹️" };
+export const DEFAULT_SETTINGS: Settings = { theme: "retro", music: false, sfx: true, musicTrack: "arcade", musicVolume: 40, sfxVolume: 75, deathSound: "serious", diceSound: "thampi", name: "Player 1", avatar: "🕹️" };
 
 function read<T>(k: string, def: T): T {
   try {

@@ -1,5 +1,5 @@
 import { AUDIO_PROFILES, MUSIC_TRACKS } from "./audio-profiles";
-import type { MusicTrack, ThemeId } from "./store";
+import type { DeathSound, DiceSound, MusicTrack, ThemeId } from "./store";
 
 let ctx: AudioContext | null = null;
 let sfxOn = true;
@@ -8,6 +8,8 @@ let theme: ThemeId = "retro";
 let track: MusicTrack = "arcade";
 let sfxVol = 0.75;
 let musicVol = 0.4;
+let deathSound: DeathSound = "serious";
+let diceSound: DiceSound = "thampi";
 let musicTimer: ReturnType<typeof setInterval> | null = null;
 
 function ac(): AudioContext | null {
@@ -69,21 +71,36 @@ const guard = (fn: () => void) => () => {
   if (sfxOn) fn();
 };
 const pf = () => AUDIO_PROFILES[theme];
+function death() {
+  if (deathSound === "funny") {
+    tone(1500 * pf().pitch, 0.4, "sine", 0.13, 0, 160);
+    tone(190 * pf().pitch, 0.35, "triangle", 0.18, 0.18, 65);
+    tone(650 * pf().pitch, 0.12, "square", 0.045, 0.42, 1100);
+  } else {
+    thampi(0, 1.2);
+    noise(0.2, 0.32, 0, 280 * pf().pitch);
+    tone(210 * pf().pitch, 0.5, "sawtooth", 0.09, 0, 35);
+  }
+}
 
 export const sfx = {
   click: guard(() => tone(620 * pf().pitch, 0.05, pf().wave, 0.04)),
   dice: guard(() => {
-    for (let i = 0; i < 6; i++) noise(0.045, 0.45, i * 0.06, (1200 + Math.random() * 2400) * pf().pitch);
-    thampi(0.42, 1.1);
+    if (diceSound === "digital") {
+      for (let i = 0; i < 7; i++) tone((1100 + i * 120) * pf().pitch, 0.025, "sine", 0.09, i * 0.055);
+      tone(1800 * pf().pitch, 0.08, "triangle", 0.1, 0.42);
+    } else {
+      for (let i = 0; i < 6; i++) noise(0.045, 0.45, i * 0.06, (1200 + Math.random() * 2400) * pf().pitch);
+      if (diceSound === "thampi") thampi(0.42, 1.1);
+      else for (let i = 0; i < 4; i++) tone((340 + i * 80) * pf().pitch, 0.035, "triangle", 0.08, i * 0.1);
+    }
   }),
   move: guard(() => {
     thampi(0, 0.42);
     tone(900 * pf().pitch, 0.025, pf().wave, 0.04);
   }),
-  capture: guard(() => {
-    thampi(0, 1.2);
-    tone(260 * pf().pitch, 0.25, "sawtooth", 0.12, 0, 55);
-  }),
+  capture: guard(death),
+  death: guard(death),
   fail: guard(() => {
     thampi(0, 1.1);
     [392, 370, 349, 294].forEach((f, i) => tone(f * pf().pitch, i === 3 ? 0.8 : 0.3, pf().wave, 0.1, i * 0.32, f * pf().pitch * 0.94));
@@ -117,12 +134,14 @@ function stopMusic() {
   musicTimer = null;
 }
 
-export function setAudio(opts: { sfx: boolean; music: boolean; theme?: ThemeId; musicTrack?: MusicTrack; musicVolume?: number; sfxVolume?: number }) {
+export function setAudio(opts: { sfx: boolean; music: boolean; theme?: ThemeId; musicTrack?: MusicTrack; musicVolume?: number; sfxVolume?: number; deathSound?: DeathSound; diceSound?: DiceSound }) {
   const restart = opts.music !== musicOn || opts.theme !== theme || opts.musicTrack !== track;
   sfxOn = opts.sfx;
   musicOn = opts.music;
   theme = opts.theme ?? theme;
   track = opts.musicTrack ?? track;
+  deathSound = opts.deathSound ?? deathSound;
+  diceSound = opts.diceSound ?? diceSound;
   sfxVol = (opts.sfxVolume ?? 75) / 100;
   musicVol = (opts.musicVolume ?? 40) / 100;
   if (!musicOn || musicVol <= 0) stopMusic();
