@@ -68,6 +68,15 @@ export default function Snake({ initial, onSave, onGameOver }: GameProps<S>) {
       g.beginPath();
       g.roundRect(p.x * sz + 1, p.y * sz + 1, sz - 2, sz - 2, i === 0 ? 6 : 4);
       g.fill();
+      g.strokeStyle = v("--glass-highlight");
+      g.globalAlpha = 0.5;
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.globalAlpha = 1;
+      g.fillStyle = v("--glass-frost");
+      g.beginPath();
+      g.roundRect(p.x * sz + 4, p.y * sz + 3, sz - 8, sz * 0.35, 3);
+      g.fill();
     });
     g.shadowBlur = 0;
   };

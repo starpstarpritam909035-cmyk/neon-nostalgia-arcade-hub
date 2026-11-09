@@ -150,7 +150,7 @@ export default function Solitaire({ initial, onSave, onGameOver }: GameProps<S>)
           Give up
         </Btn>
       </div>
-      <div className="rounded-xl bg-felt p-2">
+      <div className="felt-stage mx-auto w-full max-w-md rounded-lg bg-felt p-2">
         <div className="flex gap-1">
           <button onClick={drawStock} className={`${W} ${H}`} aria-label="Draw">
             {s.stock.length ? <PlayingCard faceDown className="h-full w-full" /> : <div className="flex h-full w-full items-center justify-center rounded-md border-2 border-dashed border-card-face/50 text-card-face/70">↻</div>}

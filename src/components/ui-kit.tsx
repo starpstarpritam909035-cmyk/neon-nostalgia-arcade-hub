@@ -64,7 +64,7 @@ export function PlayingCard({
     return (
       <div
         className={cn(
-          "rounded-md border-2 border-card-face bg-primary",
+          "glass-card relative rounded-md border-2 border-card-face bg-primary",
           "bg-[repeating-linear-gradient(45deg,transparent_0_4px,color-mix(in_oklab,var(--secondary)_45%,transparent)_4px_7px)]",
           className,
         )}
@@ -74,7 +74,7 @@ export function PlayingCard({
   return (
     <div
       className={cn(
-        "relative select-none rounded-md border border-board-line/40 bg-card-face shadow-md",
+        "glass-card relative select-none rounded-md border border-board-line/40 bg-card-face shadow-md",
         red ? "text-suit-red" : "text-suit-black",
         className,
       )}

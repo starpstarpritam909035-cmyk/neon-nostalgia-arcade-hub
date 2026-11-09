@@ -156,7 +156,7 @@ export default function Chess({ initial, onSave, onGameOver }: GameProps<S>) {
         {s.turn === "w" ? "⚪ White" : "⚫ Black"} to move {check && <span className="text-destructive"> — CHECK!</span>}
       </div>
       <div className="w-full">{capRow(s.capB)}</div>
-      <div className="grid aspect-square w-full max-w-md grid-cols-8 overflow-hidden rounded-lg border-4 border-border glow">
+      <div className="raised-board grid aspect-square w-full max-w-md grid-cols-8 overflow-hidden rounded-lg border-4 border-border glow">
         {s.b.map((p, i) => {
           const dark = ((i >> 3) + (i & 7)) % 2 === 1;
           const isMove = moves.includes(i);
@@ -176,7 +176,7 @@ export default function Chess({ initial, onSave, onGameOver }: GameProps<S>) {
             >
               {p && (
                 <span
-                  className={cn("relative z-10", p[0] === "w" ? "text-piece-light" : "text-piece-dark")}
+                  className={cn("chess-piece relative z-10", p[0] === "w" ? "text-piece-light" : "text-piece-dark")}
                   style={{ textShadow: p[0] === "w" ? "0 0 2px var(--piece-dark), 0 1px 1px var(--piece-dark)" : "0 0 2px var(--piece-light)" }}
                 >
                   {GLYPH[p[1]]}
