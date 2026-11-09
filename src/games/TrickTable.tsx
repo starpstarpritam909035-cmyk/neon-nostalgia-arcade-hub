@@ -39,7 +39,7 @@ export function TrickTable({
 }) {
   return (
     <div className="flex flex-col gap-2 px-2">
-      <div className="relative h-[330px] rounded-2xl border-4 border-border bg-felt">
+      <div className="felt-stage relative h-[330px] rounded-lg border-4 border-border bg-felt">
         {[1, 2, 3].map((p) => (
           <div key={p} className={cn("absolute flex flex-col items-center gap-1 p-1", SEAT[p])}>
             <div className={cn("rounded-full bg-background/70 px-2 py-0.5 text-[11px] font-bold", turn === p && "ring-2 ring-secondary")}>{names[p]}</div>

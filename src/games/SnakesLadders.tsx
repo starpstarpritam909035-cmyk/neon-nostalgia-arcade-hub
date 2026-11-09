@@ -104,7 +104,7 @@ export default function SnakesLadders({ initial, onSave, onGameOver }: GameProps
         {s.pos.map((p, i) => {
           if (!p) return null;
           const [x, y] = center(p);
-          return <span key={i} className={cn("absolute z-10 h-[5.5%] w-[5.5%] rounded-full border-2 border-board-line transition-all", COLORS[i])} style={{ left: `${x - 2.75 + (i % 2) * 2}%`, top: `${y - 2.75 + Math.floor(i / 2) * 2}%` }} />;
+          return <span key={i} className={cn("glass-token absolute z-10 h-[5.5%] w-[5.5%] rounded-full border-2 border-board-line transition-all", COLORS[i])} style={{ left: `${x - 2.75 + (i % 2) * 2}%`, top: `${y - 2.75 + Math.floor(i / 2) * 2}%` }} />;
         })}
       </div>
       <div className="flex items-center gap-4">

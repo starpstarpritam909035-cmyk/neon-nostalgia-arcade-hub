@@ -83,6 +83,20 @@
   --piece-light: oklch(0.99 0 0);
   --piece-dark: oklch(0.15 0.03 255);
   --ad: oklch(0.3 0.05 255);
+  --glass-highlight: oklch(1 0 0 / 0.75);
+  --glass-stroke: oklch(1 0 0 / 0.2);
+  --glass-frost: oklch(1 0 0 / 0.15);
+  --glass-shadow-color: oklch(0.08 0.02 255 / 0.48);
+  --board-depth: 0 7px 0 color-mix(in oklab, var(--board-line) 80%, var(--background)), 0 18px 32px -12px var(--glass-shadow-color), inset 0 1px 0 var(--glass-highlight);
+  --token-depth: inset 0 2px 3px var(--glass-highlight), inset 0 -3px 4px var(--glass-shadow-color), 0 3px 0 var(--board-line), 0 5px 5px var(--glass-shadow-color);
+  --coin-clear-light: oklch(1 0 0 / 0.34);
+  --coin-clear: oklch(0.97 0.015 200 / 0.06);
+  --coin-clear-edge: oklch(1 0 0 / 0.94);
+  --coin-smoke-light: oklch(0.68 0.02 250 / 0.35);
+  --coin-smoke: oklch(0.12 0.02 250 / 0.64);
+  --coin-smoke-edge: oklch(0.87 0.01 250 / 0.72);
+  --carrom-queen: oklch(0.5 0.22 25 / 0.8);
+  --carrom-queen-light: oklch(0.8 0.15 15 / 0.9);
   --gradient-title: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
   --title-glow: 0 0 12px color-mix(in oklab, var(--primary) 70%, transparent);
   --shadow-glow: 0 0 0 2px var(--border), 0 6px 24px -6px color-mix(in oklab, var(--primary) 60%, transparent);
@@ -187,8 +201,11 @@
   box-shadow: var(--shadow-glow);
 }
 @utility panel {
-  background-color: color-mix(in oklab, var(--card) 88%, transparent);
-  border: 2px solid var(--border);
+  background-color: color-mix(in oklab, var(--card) 82%, transparent);
+  background-image: linear-gradient(140deg, var(--glass-frost), transparent 65%);
+  backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: inset 0 1px 0 var(--glass-stroke), 0 5px 15px -8px var(--glass-shadow-color);
   border-radius: var(--radius);
 }
 
@@ -216,6 +233,81 @@
 @utility game-board { width: var(--board-size); height: var(--board-size); flex: none; margin-inline: auto; }
 @utility game-die { display: block; padding: 0.35rem; background: var(--card-face); border-color: var(--board-line); color: var(--suit-black); }
 @utility die-pip { width: 60%; height: 60%; min-width: 4px; min-height: 4px; border-radius: 9999px; background: var(--suit-black); }
+
+/* CSS-only depth keeps the offline game engines and their coordinates intact. */
+.game-experience { perspective: 1400px; }
+.raised-board, .game-experience .game-board {
+  box-shadow: var(--board-depth);
+  transform: perspective(1400px) rotateX(7deg);
+  transform-origin: center;
+  border-color: color-mix(in oklab, var(--board-line) 70%, var(--glass-highlight));
+}
+.game-experience .game-board::after, .raised-board::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 35;
+  background: linear-gradient(135deg, var(--glass-frost), transparent 35%, transparent 80%, var(--glass-stroke));
+  box-shadow: inset 0 0 0 1px var(--glass-stroke);
+}
+.glass-token {
+  background-image: radial-gradient(ellipse at 30% 20%, var(--glass-highlight), transparent 60%);
+  box-shadow: var(--token-depth); border-color: var(--glass-stroke);
+}
+.chess-piece { filter: drop-shadow(2px 4px 1px var(--glass-shadow-color)); transform: translateY(-2px); }
+.game-die {
+  background-image: radial-gradient(ellipse at 20% 12%, var(--glass-highlight), transparent 65%);
+  box-shadow: var(--token-depth); border: 1px solid var(--glass-stroke);
+  transform: translateY(-2px); backdrop-filter: blur(8px);
+}
+.die-pip { box-shadow: inset 0 1px 2px var(--glass-highlight); }
+.glass-card { box-shadow: 0 3px 0 var(--board-line), 0 5px 9px -4px var(--glass-shadow-color), inset 0 1px 0 var(--glass-highlight); }
+.glass-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(140deg, var(--glass-frost), transparent 60%); }
+.felt-stage {
+  position: relative; box-shadow: var(--board-depth);
+  background-image: repeating-linear-gradient(0deg, var(--glass-stroke) 0 0.5px, transparent 0.5px 3px);
+  transform: perspective(1400px) rotateX(5deg);
+}
+.carrom-stage { --board-size: min(92vw, max(300px, calc(100dvh - 360px)), 740px); gap: 1rem; padding-block: 0.5rem 1.5rem; }
+.carrom-stage[data-carrom-skin] {
+  --carrom-rail: oklch(0.4 0.09 55); --carrom-rail-light: oklch(0.6 0.11 65); --carrom-rail-dark: oklch(0.25 0.055 45);
+  --carrom-surface: oklch(0.83 0.055 85); --carrom-surface-light: oklch(0.94 0.035 90);
+  --carrom-mark: oklch(0.39 0.115 30); --carrom-pocket: oklch(0.11 0.018 50);
+  --carrom-striker: oklch(0.76 0.13 80); --carrom-striker-light: oklch(0.99 0.025 90); --carrom-decal: oklch(0.35 0.06 45);
+}
+.carrom-stage[data-carrom-skin="futuristic"] {
+  --carrom-rail: oklch(0.25 0.035 225); --carrom-rail-light: oklch(0.55 0.045 225); --carrom-rail-dark: oklch(0.14 0.03 225);
+  --carrom-surface: oklch(0.22 0.045 240); --carrom-surface-light: oklch(0.38 0.06 225);
+  --carrom-mark: oklch(0.85 0.16 190); --carrom-pocket: oklch(0.1 0.015 240);
+  --carrom-striker: oklch(0.72 0.21 335); --carrom-striker-light: oklch(0.94 0.06 335); --carrom-decal: oklch(0.25 0.08 320);
+}
+.carrom-stage[data-carrom-skin="jungle"] {
+  --carrom-rail: oklch(0.55 0.09 80); --carrom-rail-light: oklch(0.78 0.1 90); --carrom-rail-dark: oklch(0.32 0.055 70);
+  --carrom-surface: oklch(0.35 0.085 145); --carrom-surface-light: oklch(0.53 0.09 135);
+  --carrom-mark: oklch(0.86 0.1 90); --carrom-pocket: oklch(0.14 0.035 140);
+  --carrom-striker: oklch(0.66 0.13 40); --carrom-striker-light: oklch(0.93 0.05 80); --carrom-decal: oklch(0.23 0.065 145);
+}
+.carrom-stage[data-carrom-skin="desert"] {
+  --carrom-rail: oklch(0.74 0.08 75); --carrom-rail-light: oklch(0.9 0.035 85); --carrom-rail-dark: oklch(0.52 0.085 60);
+  --carrom-surface: oklch(0.86 0.075 85); --carrom-surface-light: oklch(0.96 0.045 90);
+  --carrom-mark: oklch(0.55 0.13 70); --carrom-pocket: oklch(0.26 0.04 60);
+  --carrom-striker: oklch(0.68 0.14 185); --carrom-striker-light: oklch(0.96 0.035 185); --carrom-decal: oklch(0.3 0.065 185);
+}
+.carrom-stage[data-carrom-skin="glass"] {
+  --carrom-rail: oklch(0.6 0 0 / 0.5); --carrom-rail-light: oklch(0.9 0 0 / 0.6); --carrom-rail-dark: oklch(0.3 0 0 / 0.5);
+  --carrom-surface: oklch(0.65 0 0 / 0.25); --carrom-surface-light: oklch(0.9 0 0 / 0.3);
+  --carrom-mark: oklch(0.95 0 0 / 0.8); --carrom-pocket: oklch(0.1 0 0 / 0.7);
+  --carrom-striker: oklch(0.7 0 0 / 0.6); --carrom-striker-light: oklch(1 0 0 / 0.7); --carrom-decal: oklch(0.18 0 0);
+  backdrop-filter: blur(12px);
+}
+.carrom-pocket-pulses { position: absolute; inset: 0; pointer-events: none; }
+.carrom-pocket-pulses span { position: absolute; width: 8.3%; height: 8.3%; border-radius: 50%; border: 1px solid var(--carrom-mark); box-shadow: 0 0 10px var(--carrom-mark); animation: pocket-pulse 2s ease-in-out infinite; }
+.carrom-pocket-pulses span:nth-child(1) { left: 3.9%; top: 3.9%; }
+.carrom-pocket-pulses span:nth-child(2) { right: 3.9%; top: 3.9%; }
+.carrom-pocket-pulses span:nth-child(3) { left: 3.9%; bottom: 3.9%; }
+.carrom-pocket-pulses span:nth-child(4) { right: 3.9%; bottom: 3.9%; }
+@keyframes pocket-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+@media (max-width: 640px) {
+  .game-experience .game-board, .raised-board { transform: perspective(1400px) rotateX(5deg); }
+  .carrom-controls select { font-size: 12px; min-width: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

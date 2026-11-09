@@ -258,12 +258,12 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
         {placed.map(({ pl, t, r, c, off }) => {
           const can = pl === cur && canMove.includes(t);
           return (
-            <button
+            <Btn variant="ghost"
               key={`${pl}-${t}`}
               onClick={() => void move(t)}
               disabled={!can}
               className={cn(
-                "absolute z-10 flex items-center justify-center rounded-full border-2 border-board-line transition-all duration-150",
+                "glass-token absolute z-10 flex items-center justify-center rounded-full border-2 border-board-line p-0 transition-all duration-150 disabled:opacity-100",
                 COLORS[pl],
                 can && "z-20 animate-bob ring-4 ring-secondary",
               )}
@@ -275,7 +275,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
               }}
             >
               <span className="h-1/3 w-1/3 rounded-full bg-board/70" />
-            </button>
+            </Btn>
           );
         })}
       </div>

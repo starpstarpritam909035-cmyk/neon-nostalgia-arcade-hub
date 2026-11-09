@@ -17,3 +17,5 @@
 - Shared Dice controls and pure game-rules helpers support both race games; turn permissions are enforced inside roll handlers, not just disabled controls.
 - Core game boards use shared game-stage/game-board sizing utilities so theme changes never change their geometry.
 - tsconfig disables noUncheckedIndexedAccess: board/grid game code indexes arrays heavily and the checks added noise without catching real bugs.
+- Carrom scoring and mode transitions live in pure carrom-rules helpers; its renderer reads locally scoped skin tokens, preserving legacy saves and canvas coordinates.
+- Premium depth is CSS-only using shared board, token, card and glass tokens; do not change board coordinates or rule engines for visual effects.
