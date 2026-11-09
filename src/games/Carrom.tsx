@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
-import type { GameProps } from "@/lib/store";
+import type { GameProps, ThemeId } from "@/lib/store";
+import { Btn } from "@/components/ui-kit";
+import { drawCarrom } from "@/lib/carrom-renderer";
+import { BLITZ_SECONDS, CARROM_MODES, CARROM_SKINS, STRIKER_DECALS, carromRack, normalizeCarrom, resolveCarromShot, expireCarromTurn, type CarromState, type CarromSkin } from "@/lib/carrom-rules";
 
 const S = 360;
 const M = 18; // inner margin (cushion)
@@ -26,29 +29,17 @@ interface Body extends Coin {
   m: number;
   striker?: boolean;
 }
-interface St {
-  coins: Coin[];
-  score: [number, number];
-  turn: 0 | 1;
-}
-
-function rack(): Coin[] {
-  const c: Coin[] = [{ x: S / 2, y: S / 2, k: "q" }];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    c.push({ x: S / 2 + Math.cos(a) * CR * 2.1, y: S / 2 + Math.sin(a) * CR * 2.1, k: i % 2 ? "w" : "b" });
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + Math.PI / 12;
-    c.push({ x: S / 2 + Math.cos(a) * CR * 4.1, y: S / 2 + Math.sin(a) * CR * 4.1, k: i % 2 ? "b" : "w" });
-  }
-  return c;
-}
 const baseY = (t: number) => (t === 0 ? S - 62 : 62);
 
-export default function Carrom({ initial, onSave, onGameOver }: GameProps<St>) {
-  const [st, setSt] = useState<St>(initial ?? { coins: rack(), score: [0, 0], turn: 0 });
-  const [sx, setSx] = useState(S / 2);
+export default function Carrom({ initial, onSave, onGameOver, paused = false }: GameProps<CarromState>) {
+  const [st, setSt] = useState<CarromState>(() => normalizeCarrom(initial));
+  const [started, setStarted] = useState(!!initial);
+  const [theme, setTheme] = useState<ThemeId>("retro");
+  const [inMotion, setInMotion] = useState(false);
+  const [confirmMode, setConfirmMode] = useState(false);
+  const skin = st.followTheme ? (theme === "retro" ? "indian" : theme) : st.skin;
+  const sx = st.strikerX;
+  const setSx = (x: number) => setSt((s) => ({ ...s, strikerX: x }));
   const [msg, setMsg] = useState("Drag back from the striker & release");
   const cv = useRef<HTMLCanvasElement>(null);
   const bodies = useRef<Body[]>([]);
@@ -56,10 +47,30 @@ export default function Carrom({ initial, onSave, onGameOver }: GameProps<St>) {
   const aim = useRef<{ x: number; y: number } | null>(null);
   const pocketed = useRef<Kind[]>([]);
   const strikerIn = useRef(false);
+  const raf = useRef<number | null>(null);
+  const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ended = useRef(false);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const stRef = useRef(st);
   stRef.current = st;
 
-  useEffect(() => onSave(st), [st, onSave]);
+  useEffect(() => { if (started && !ended.current) onSave(st); }, [st, started, onSave]);
+  useEffect(() => {
+    const update = () => { setTheme((document.documentElement.dataset.theme ?? "retro") as ThemeId); draw(); };
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => { observer.disconnect(); if (raf.current !== null) cancelAnimationFrame(raf.current); if (finishTimer.current) clearTimeout(finishTimer.current); };
+  }, []);
+  useEffect(() => {
+    if (!started || paused || st.mode !== "blitz" || inMotion || ended.current) return;
+    const timer = setInterval(() => {
+      if (document.hidden || pausedRef.current) return;
+      setSt((s) => { if (s.remaining <= 1) { aim.current = null; return expireCarromTurn(s); } return { ...s, remaining: s.remaining - 1 }; });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [started, paused, st.mode, inMotion]);
 
   const striker = (): Body => ({ x: sx, y: baseY(st.turn), vx: 0, vy: 0, r: SR, m: 2.2, k: "w", striker: true });
 
@@ -70,82 +81,32 @@ export default function Carrom({ initial, onSave, onGameOver }: GameProps<St>) {
     if (!moving.current) syncBodies();
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st, sx]);
+  }, [st, sx, skin]);
 
   function draw() {
     const c = cv.current;
-    if (!c) return;
-    const g = c.getContext("2d")!;
-    const cs = getComputedStyle(document.documentElement);
-    const v = (n: string) => cs.getPropertyValue(n).trim();
-    g.clearRect(0, 0, S, S);
-    g.fillStyle = v("--board-line");
-    g.fillRect(0, 0, S, S);
-    g.fillStyle = v("--board");
-    g.fillRect(M, M, S - 2 * M, S - 2 * M);
-    g.strokeStyle = v("--board-line");
-    g.lineWidth = 1.5;
-    for (const y of [baseY(0), baseY(1)]) {
-      g.strokeRect(70, y - SR, S - 140, SR * 2);
-    }
-    for (const x of [baseY(1), baseY(0)]) g.strokeRect(x - SR, 70, SR * 2, S - 140);
-    g.beginPath();
-    g.arc(S / 2, S / 2, 52, 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    g.arc(S / 2, S / 2, 12, 0, Math.PI * 2);
-    g.strokeStyle = v("--primary");
-    g.stroke();
-    g.fillStyle = v("--suit-black");
-    for (const [x, y] of POCKETS) {
-      g.beginPath();
-      g.arc(x, y, PR, 0, Math.PI * 2);
-      g.fill();
-    }
-    for (const b of bodies.current) {
-      g.beginPath();
-      g.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      g.fillStyle = b.striker ? v("--accent") : b.k === "q" ? v("--suit-red") : b.k === "w" ? v("--card-face") : v("--suit-black");
-      g.fill();
-      g.strokeStyle = v("--board-line");
-      g.lineWidth = 1;
-      g.stroke();
-      g.beginPath();
-      g.arc(b.x, b.y, b.r * 0.55, 0, Math.PI * 2);
-      g.strokeStyle = b.k === "b" && !b.striker ? v("--muted-foreground") : v("--board-line");
-      g.stroke();
-    }
-    const s = bodies.current.find((b) => b.striker);
-    if (aim.current && s) {
-      const dx = s.x - aim.current.x;
-      const dy = s.y - aim.current.y;
-      g.setLineDash([5, 5]);
-      g.strokeStyle = v("--primary");
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(s.x, s.y);
-      g.lineTo(s.x + dx * 1.5, s.y + dy * 1.5);
-      g.stroke();
-      g.setLineDash([]);
-    }
+    if (c) drawCarrom(c, bodies.current, aim.current, stRef.current.decal, c.closest("[data-carrom-skin]")?.getAttribute("data-carrom-skin") ?? "indian");
   }
 
   function shoot(vx: number, vy: number) {
-    const s = bodies.current.find((b) => b.striker)!;
+    const s = bodies.current.find((b) => b.striker);
+    if (!s || moving.current || ended.current || !started || pausedRef.current) return;
     s.vx = vx;
     s.vy = vy;
     moving.current = true;
+    setInMotion(true);
     pocketed.current = [];
     strikerIn.current = false;
     sfx.coin();
     const loop = () => {
+      if (pausedRef.current || document.hidden) { raf.current = requestAnimationFrame(loop); return; }
       for (let sub = 0; sub < 4; sub++) physics();
       draw();
       const any = bodies.current.some((b) => Math.hypot(b.vx, b.vy) > 0.02);
-      if (any) requestAnimationFrame(loop);
+      if (any) raf.current = requestAnimationFrame(loop);
       else settle();
     };
-    requestAnimationFrame(loop);
+    raf.current = requestAnimationFrame(loop);
   }
 
   function physics() {
@@ -186,7 +147,7 @@ export default function Carrom({ initial, onSave, onGameOver }: GameProps<St>) {
     bodies.current = bs.filter((b) => {
       const inP = POCKETS.some(([x, y]) => Math.hypot(b.x - x, b.y - y) < PR - 2);
       if (inP) {
-        sfx.coin();
+        sfx.death();
         if (b.striker) strikerIn.current = true;
         else pocketed.current.push(b.k);
       }
@@ -197,90 +158,81 @@ export default function Carrom({ initial, onSave, onGameOver }: GameProps<St>) {
   function settle() {
     moving.current = false;
     const cur = stRef.current;
-    const me = cur.turn;
-    const mine: Kind = me === 0 ? "w" : "b";
-    const score: [number, number] = [...cur.score];
-    let keep = false;
-    for (const k of pocketed.current) {
-      if (k === "q") { score[me] += 3; keep = true; }
-      else if (k === mine) { score[me] += 1; keep = true; }
-      else score[1 - me] += 1;
-    }
-    let m = "";
-    if (strikerIn.current) {
-      score[me] = Math.max(0, score[me] - 1);
-      keep = false;
-      m = "Foul! Striker pocketed (-1). ";
-      sfx.fail();
-    }
+    setInMotion(false);
     const coins = bodies.current.filter((b) => !b.striker).map(({ x, y, k }) => ({ x, y, k }));
-    const turn = (keep ? me : 1 - me) as 0 | 1;
-    setMsg(m + (keep ? "Nice pocket! Shoot again." : `Player ${turn + 1}'s turn`));
-    const next = { coins, score, turn };
-    setSt(next);
-    setSx(S / 2);
-    if (!coins.some((c) => c.k === "w") || !coins.some((c) => c.k === "b")) {
-      const w = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
-      if (w === 0) sfx.win();
-      else sfx.fail();
-      setTimeout(
-        () => onGameOver({ won: w === 0, score: score[0], message: w < 0 ? `Draw ${score[0]}–${score[1]}` : `Player ${w + 1} wins ${score[0]}–${score[1]}` }),
-        700,
-      );
+    const result = resolveCarromShot(cur, coins, pocketed.current, strikerIn.current);
+    setMsg(cur.mode === "practice" ? "Practice shot complete" : (strikerIn.current ? "Foul! Striker pocketed (-1). " : "") + (result.keep ? "Nice pocket! Shoot again." : `Player ${result.turn + 1}'s turn`));
+    setSt({ ...cur, coins: result.rerack ? carromRack() : coins, score: result.score, turn: result.turn, strikerX: 180, remaining: BLITZ_SECONDS });
+    if (result.winner !== null) {
+      ended.current = true;
+      const w = result.winner;
+      if (w === 0) sfx.win(); else sfx.fail();
+      finishTimer.current = setTimeout(() => onGameOver({ won: w === 0, score: result.score[0], message: w < 0 ? `Draw ${result.score[0]}–${result.score[1]}` : `Player ${w + 1} wins ${result.score[0]}–${result.score[1]}` }), 700);
     }
   }
 
   const pt = (e: React.PointerEvent) => {
-    const r = cv.current!.getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * S, y: ((e.clientY - r.top) / r.height) * S };
   };
 
   return (
-    <div className="flex flex-col items-center gap-3 px-3">
-      <div className="panel grid w-full grid-cols-2 gap-2 px-3 py-2 text-sm font-bold">
-        <span className={st.turn === 0 ? "text-secondary" : "text-muted-foreground"}>P1 ⚪ {st.score[0]}</span>
-        <span className={"text-right " + (st.turn === 1 ? "text-secondary" : "text-muted-foreground")}>⚫ P2 {st.score[1]}</span>
+    <div className="carrom-stage game-stage" data-carrom-skin={skin}>
+      <div className="carrom-controls grid w-full max-w-[var(--board-size)] grid-cols-2 gap-3">
+        <label className="text-xs font-bold">Board skin
+          <select aria-label="Carrom board skin" value={st.followTheme ? "theme" : st.skin} onChange={(e) => setSt((s) => ({ ...s, followTheme: e.target.value === "theme", skin: e.target.value === "theme" ? s.skin : e.target.value as CarromSkin }))} className="mt-1 w-full rounded-md border border-border bg-card p-2 text-foreground">
+            <option value="theme">Follow hub theme</option>
+            {CARROM_SKINS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-bold">Striker decal
+          <select aria-label="Striker decal" value={st.decal} onChange={(e) => setSt((s) => ({ ...s, decal: e.target.value as CarromState["decal"] }))} className="mt-1 w-full rounded-md border border-border bg-card p-2 text-foreground">
+            {STRIKER_DECALS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </label>
       </div>
-      <canvas
-        ref={cv}
-        width={S}
-        height={S}
-        className="aspect-square w-full max-w-md touch-none rounded-lg glow"
-        onPointerDown={(e) => {
-          if (moving.current) return;
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          aim.current = pt(e);
-          draw();
-        }}
-        onPointerMove={(e) => {
-          if (!aim.current) return;
-          aim.current = pt(e);
-          draw();
-        }}
-        onPointerUp={() => {
-          const a = aim.current;
-          aim.current = null;
-          if (!a || moving.current) return draw();
-          const s = bodies.current.find((b) => b.striker);
-          if (!s) return;
-          const dx = s.x - a.x;
-          const dy = s.y - a.y;
-          const len = Math.hypot(dx, dy);
-          if (len < 12) return draw();
-          const pow = (Math.min(len, 130) / 130) * 14;
-          shoot((dx / len) * pow, (dy / len) * pow);
-        }}
-      />
-      <input
-        type="range"
-        min={80}
-        max={S - 80}
-        value={sx}
-        onChange={(e) => !moving.current && setSx(+e.target.value)}
-        className="w-full max-w-md accent-primary"
-        aria-label="Striker position"
-      />
-      <p className="text-center text-xs text-muted-foreground">{msg} · P1 plays ⚪, P2 plays ⚫, Queen = 3</p>
+      <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between gap-2 px-3 py-2 text-sm font-bold">
+        <span className={st.turn === 0 ? "text-secondary" : "text-muted-foreground"}>P1 ○ {st.score[0]}</span>
+        <span className="text-xs text-accent">{CARROM_MODES.find((m) => m.id === st.mode)?.name}{st.mode === "points" ? ` · ${st.target} pts` : ""}{st.mode === "blitz" ? ` · ${st.remaining}s` : ""}</span>
+        <span className={st.turn === 1 ? "text-secondary" : "text-muted-foreground"}>{st.score[1]} ● P2</span>
+      </div>
+      <div className="carrom-board-wrap game-board raised-board relative">
+        <canvas ref={cv} width={1080} height={1080} aria-label="Carrom board" className="h-full w-full touch-none rounded-lg"
+          onPointerDown={(e) => {
+            if (moving.current || !started || paused || ended.current) return;
+            const p = pt(e), s = bodies.current.find((b) => b.striker);
+            if (!s || Math.hypot(p.x - s.x, p.y - s.y) > SR * 2.5) return;
+            e.currentTarget.setPointerCapture(e.pointerId); aim.current = p; draw();
+          }}
+          onPointerMove={(e) => { if (!aim.current) return; aim.current = pt(e); draw(); }}
+          onPointerCancel={() => { aim.current = null; draw(); }}
+          onPointerUp={() => {
+            const a = aim.current; aim.current = null;
+            if (!a || moving.current || paused) return draw();
+            const s = bodies.current.find((b) => b.striker); if (!s) return;
+            const dx = s.x - a.x, dy = s.y - a.y, len = Math.hypot(dx, dy);
+            if (len < 12) return draw();
+            const pow = Math.min(len, 130) / 130 * 14;
+            shoot(dx / len * pow, dy / len * pow);
+          }} />
+      </div>
+      <input type="range" min={80} max={S - 80} value={sx} disabled={inMotion || !started || paused} onChange={(e) => setSx(+e.target.value)} className="w-full max-w-[var(--board-size)] accent-primary" aria-label="Striker position" />
+      <div className="flex w-full max-w-[var(--board-size)] items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">{msg}</p>
+        <Btn variant="ghost" disabled={inMotion} className="shrink-0 px-3 py-2 text-xs" onClick={() => setConfirmMode(true)}>Modes</Btn>
+        {st.mode === "practice" && <Btn variant="ghost" disabled={inMotion} className="shrink-0 px-3 py-2 text-xs" onClick={() => setSt((s) => ({ ...s, coins: carromRack(), strikerX: 180 }))}>Re-rack</Btn>}
+      </div>
+      {(!started || confirmMode) && <div className="fixed inset-0 z-40 flex items-center justify-center bg-background/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Carrom modes">
+        <div className="panel w-full max-w-sm p-6">
+          <h2 className="font-display text-lg text-secondary">Carrom</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{confirmMode ? "Start a new board? Your current match will be replaced." : "Choose your match"}</p>
+          <div className="my-5 grid grid-cols-2 gap-2">{CARROM_MODES.map((m) => <Btn key={m.id} variant={st.mode === m.id ? "secondary" : "ghost"} aria-pressed={st.mode === m.id} onClick={() => setSt((s) => ({ ...s, mode: m.id }))}>{m.name}</Btn>)}</div>
+          {st.mode === "points" && <label className="mb-4 block text-sm font-bold">Target score <input aria-label="Target score" type="number" min={5} max={100} value={st.target} onChange={(e) => setSt((s) => ({ ...s, target: Math.max(5, Math.min(100, +e.target.value || 5)) }))} className="mt-2 w-full rounded-md border border-border bg-muted p-2 text-foreground" /></label>}
+          {st.mode === "blitz" && <p className="mb-4 text-sm text-muted-foreground">20 seconds to take each shot</p>}
+          <Btn className="w-full" onClick={() => { ended.current = false; setSt((s) => ({ ...s, coins: carromRack(), score: [0, 0], turn: 0, strikerX: 180, remaining: BLITZ_SECONDS })); setStarted(true); setConfirmMode(false); }}>Start {CARROM_MODES.find((m) => m.id === st.mode)?.name}</Btn>
+          {confirmMode && <Btn variant="ghost" className="mt-2 w-full" onClick={() => setConfirmMode(false)}>Cancel</Btn>}
+        </div>
+      </div>}
     </div>
   );
 }
