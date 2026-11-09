@@ -297,6 +297,13 @@
   --carrom-striker: oklch(0.7 0 0 / 0.6); --carrom-striker-light: oklch(1 0 0 / 0.7); --carrom-decal: oklch(0.18 0 0);
   backdrop-filter: blur(12px);
 }
+.carrom-pocket-pulses { position: absolute; inset: 0; pointer-events: none; }
+.carrom-pocket-pulses span { position: absolute; width: 8.3%; height: 8.3%; border-radius: 50%; border: 1px solid var(--carrom-mark); box-shadow: 0 0 10px var(--carrom-mark); animation: pocket-pulse 2s ease-in-out infinite; }
+.carrom-pocket-pulses span:nth-child(1) { left: 3.9%; top: 3.9%; }
+.carrom-pocket-pulses span:nth-child(2) { right: 3.9%; top: 3.9%; }
+.carrom-pocket-pulses span:nth-child(3) { left: 3.9%; bottom: 3.9%; }
+.carrom-pocket-pulses span:nth-child(4) { right: 3.9%; bottom: 3.9%; }
+@keyframes pocket-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
 @media (max-width: 640px) {
   .game-experience .game-board, .raised-board { transform: perspective(1400px) rotateX(5deg); }
   .carrom-controls select { font-size: 12px; min-width: 0; }

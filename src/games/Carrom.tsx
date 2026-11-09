@@ -217,6 +217,7 @@ export default function Carrom({ initial, onSave, onGameOver, paused = false }: 
             const pow = Math.min(len, 130) / 130 * 14;
             shoot(dx / len * pow, dy / len * pow);
           }} />
+        {skin === "futuristic" && <div className="carrom-pocket-pulses" aria-hidden="true"><span /><span /><span /><span /></div>}
       </div>
       <input type="range" min={80} max={S - 80} value={sx} disabled={inMotion || !started || paused} onChange={(e) => setSx(+e.target.value)} className="w-full max-w-[var(--board-size)] accent-primary" aria-label="Striker position" />
       <div className="flex w-full max-w-[var(--board-size)] items-center justify-between gap-3">

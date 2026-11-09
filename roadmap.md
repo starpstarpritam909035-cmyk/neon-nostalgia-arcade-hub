@@ -6,7 +6,7 @@
 - [x] Verify rules and the main flows on desktop and mobile.
 
 # Premium upgrade
-- [ ] Apply glass and CSS 3D presentation across all games without changing existing rules.
-- [ ] Add selectable death and dice audio in shared Settings.
-- [ ] Expand Carrom with four modes, five skins, transparent coins and five striker decals.
-- [ ] Test new rules, saved-match compatibility and desktop/mobile flows.
+- [x] Apply glass and CSS 3D presentation across all games without changing existing rules.
+- [x] Add selectable death and dice audio in shared Settings.
+- [x] Expand Carrom with four modes, five skins, transparent coins and five striker decals.
+- [x] Test new rules, saved-match compatibility and desktop/mobile flows.
