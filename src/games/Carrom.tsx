@@ -37,6 +37,8 @@ export default function Carrom({ initial, onSave, onGameOver, paused = false }: 
   const [theme, setTheme] = useState<ThemeId>("retro");
   const [inMotion, setInMotion] = useState(false);
   const [confirmMode, setConfirmMode] = useState(false);
+  const [draftMode, setDraftMode] = useState(st.mode);
+  const [draftTarget, setDraftTarget] = useState(st.target);
   const skin = st.followTheme ? (theme === "retro" ? "indian" : theme) : st.skin;
   const sx = st.strikerX;
   const setSx = (x: number) => setSt((s) => ({ ...s, strikerX: x }));
@@ -64,13 +66,13 @@ export default function Carrom({ initial, onSave, onGameOver, paused = false }: 
     return () => { observer.disconnect(); if (raf.current !== null) cancelAnimationFrame(raf.current); if (finishTimer.current) clearTimeout(finishTimer.current); };
   }, []);
   useEffect(() => {
-    if (!started || paused || st.mode !== "blitz" || inMotion || ended.current) return;
+    if (!started || paused || confirmMode || st.mode !== "blitz" || inMotion || ended.current) return;
     const timer = setInterval(() => {
       if (document.hidden || pausedRef.current) return;
       setSt((s) => { if (s.remaining <= 1) { aim.current = null; return expireCarromTurn(s); } return { ...s, remaining: s.remaining - 1 }; });
     }, 1000);
     return () => clearInterval(timer);
-  }, [started, paused, st.mode, inMotion]);
+  }, [started, paused, confirmMode, st.mode, inMotion]);
 
   const striker = (): Body => ({ x: sx, y: baseY(st.turn), vx: 0, vy: 0, r: SR, m: 2.2, k: "w", striker: true });
 
@@ -219,17 +221,17 @@ export default function Carrom({ initial, onSave, onGameOver, paused = false }: 
       <input type="range" min={80} max={S - 80} value={sx} disabled={inMotion || !started || paused} onChange={(e) => setSx(+e.target.value)} className="w-full max-w-[var(--board-size)] accent-primary" aria-label="Striker position" />
       <div className="flex w-full max-w-[var(--board-size)] items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">{msg}</p>
-        <Btn variant="ghost" disabled={inMotion} className="shrink-0 px-3 py-2 text-xs" onClick={() => setConfirmMode(true)}>Modes</Btn>
+        <Btn variant="ghost" disabled={inMotion} className="shrink-0 px-3 py-2 text-xs" onClick={() => { setDraftMode(st.mode); setDraftTarget(st.target); setConfirmMode(true); }}>Modes</Btn>
         {st.mode === "practice" && <Btn variant="ghost" disabled={inMotion} className="shrink-0 px-3 py-2 text-xs" onClick={() => setSt((s) => ({ ...s, coins: carromRack(), strikerX: 180 }))}>Re-rack</Btn>}
       </div>
       {(!started || confirmMode) && <div className="fixed inset-0 z-40 flex items-center justify-center bg-background/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Carrom modes">
         <div className="panel w-full max-w-sm p-6">
           <h2 className="font-display text-lg text-secondary">Carrom</h2>
           <p className="mt-2 text-sm text-muted-foreground">{confirmMode ? "Start a new board? Your current match will be replaced." : "Choose your match"}</p>
-          <div className="my-5 grid grid-cols-2 gap-2">{CARROM_MODES.map((m) => <Btn key={m.id} variant={st.mode === m.id ? "secondary" : "ghost"} aria-pressed={st.mode === m.id} onClick={() => setSt((s) => ({ ...s, mode: m.id }))}>{m.name}</Btn>)}</div>
-          {st.mode === "points" && <label className="mb-4 block text-sm font-bold">Target score <input aria-label="Target score" type="number" min={5} max={100} value={st.target} onChange={(e) => setSt((s) => ({ ...s, target: Math.max(5, Math.min(100, +e.target.value || 5)) }))} className="mt-2 w-full rounded-md border border-border bg-muted p-2 text-foreground" /></label>}
-          {st.mode === "blitz" && <p className="mb-4 text-sm text-muted-foreground">20 seconds to take each shot</p>}
-          <Btn className="w-full" onClick={() => { ended.current = false; setSt((s) => ({ ...s, coins: carromRack(), score: [0, 0], turn: 0, strikerX: 180, remaining: BLITZ_SECONDS })); setStarted(true); setConfirmMode(false); }}>Start {CARROM_MODES.find((m) => m.id === st.mode)?.name}</Btn>
+          <div className="my-5 grid grid-cols-2 gap-2">{CARROM_MODES.map((m) => <Btn key={m.id} variant={draftMode === m.id ? "secondary" : "ghost"} aria-pressed={draftMode === m.id} onClick={() => setDraftMode(m.id)}>{m.name}</Btn>)}</div>
+          {draftMode === "points" && <label className="mb-4 block text-sm font-bold">Target score <input aria-label="Target score" type="number" min={5} max={100} value={draftTarget} onChange={(e) => setDraftTarget(Math.max(5, Math.min(100, +e.target.value || 5)))} className="mt-2 w-full rounded-md border border-border bg-muted p-2 text-foreground" /></label>}
+          {draftMode === "blitz" && <p className="mb-4 text-sm text-muted-foreground">20 seconds to take each shot</p>}
+          <Btn className="w-full" onClick={() => { ended.current = false; setSt((s) => ({ ...s, mode: draftMode, target: draftTarget, coins: carromRack(), score: [0, 0], turn: 0, strikerX: 180, remaining: BLITZ_SECONDS })); setStarted(true); setConfirmMode(false); }}>Start {CARROM_MODES.find((m) => m.id === draftMode)?.name}</Btn>
           {confirmMode && <Btn variant="ghost" className="mt-2 w-full" onClick={() => setConfirmMode(false)}>Cancel</Btn>}
         </div>
       </div>}
