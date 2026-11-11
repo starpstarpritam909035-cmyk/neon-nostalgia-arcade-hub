@@ -14,8 +14,24 @@ export interface CarromState {
   decal: StrikerDecal;
   remaining: number;
   strikerX: number;
+  strikerY: number;
 }
 export const BLITZ_SECONDS = 20;
+/** Corner pocket centres in the 360-unit board space. */
+export const POCKETS: [number, number][] = [[29, 29], [331, 29], [29, 331], [331, 331]];
+/** Baseline each player flicks from, and the band the striker may be dragged across. */
+export const BASELINE_BAND = 12;
+export const BASELINE_MIN = 82;
+export const BASELINE_MAX = 278;
+export const baselineY = (turn: 0 | 1) => (turn === 0 ? 298 : 62);
+/** Keep a dragged striker on its own baseline, sliding freely in both axes. */
+export function clampToBaseline(x: number, y: number, turn: 0 | 1): [number, number] {
+  const cy = baselineY(turn);
+  return [
+    Math.max(BASELINE_MIN, Math.min(BASELINE_MAX, x)),
+    Math.max(cy - BASELINE_BAND, Math.min(cy + BASELINE_BAND, y)),
+  ];
+}
 export const CARROM_MODES: { id: CarromMode; name: string }[] = [
   { id: "classic", name: "Classic" }, { id: "points", name: "Points" },
   { id: "blitz", name: "Blitz" }, { id: "practice", name: "Practice" },
@@ -48,6 +64,7 @@ export function normalizeCarrom(initial?: Partial<CarromState>): CarromState {
     skin: initial?.skin ?? "indian", followTheme: initial?.followTheme ?? true,
     decal: initial?.decal ?? "star", remaining: initial?.remaining ?? BLITZ_SECONDS,
     strikerX: initial?.strikerX ?? 180,
+    strikerY: initial?.strikerY ?? baselineY(initial?.turn ?? 0),
   };
 }
 export function resolveCarromShot(state: CarromState, coins: CarromCoin[], pocketed: CoinKind[], foul: boolean) {
@@ -68,5 +85,6 @@ export function resolveCarromShot(state: CarromState, coins: CarromCoin[], pocke
   return { score, turn: (keep ? state.turn : 1 - state.turn) as 0 | 1, keep, winner, rerack: state.mode === "points" && cleared && winner === null };
 }
 export function expireCarromTurn(state: CarromState): CarromState {
-  return state.mode === "blitz" ? { ...state, turn: state.turn === 0 ? 1 : 0, remaining: BLITZ_SECONDS, strikerX: 180 } : state;
+  const turn = (state.turn === 0 ? 1 : 0) as 0 | 1;
+  return state.mode === "blitz" ? { ...state, turn, remaining: BLITZ_SECONDS, strikerX: 180, strikerY: baselineY(turn) } : state;
 }

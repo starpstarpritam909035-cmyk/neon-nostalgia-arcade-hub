@@ -24,6 +24,7 @@ export interface Settings {
   sfxVolume: number;
   deathSound: DeathSound;
   diceSound: DiceSound;
+  bot: boolean;
   name: string;
   avatar: string;
 }
@@ -42,9 +43,11 @@ export interface GameProps<S> {
   onSave: (s: S) => void;
   onGameOver: (r: GameResult) => void;
   paused?: boolean;
+  bot?: boolean;
+  onBot?: (v: boolean) => void;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: "retro", music: false, sfx: true, musicTrack: "arcade", musicVolume: 40, sfxVolume: 75, deathSound: "serious", diceSound: "thampi", name: "Player 1", avatar: "🕹️" };
+export const DEFAULT_SETTINGS: Settings = { theme: "retro", music: false, sfx: true, musicTrack: "arcade", musicVolume: 40, sfxVolume: 75, deathSound: "serious", diceSound: "thampi", bot: true, name: "Player 1", avatar: "🕹️" };
 
 function read<T>(k: string, def: T): T {
   try {

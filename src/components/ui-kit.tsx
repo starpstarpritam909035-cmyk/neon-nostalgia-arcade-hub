@@ -33,8 +33,40 @@ export function Btn({
   );
 }
 
-export function StarLogo({ className }: { className?: string }) {
+/** Shared "Play vs Computer" switch used by the lobby, Settings and game setups. */
+export function BotToggle({
+  bot,
+  onBot,
+  className,
+  label = "Play vs Computer",
+}: {
+  bot?: boolean;
+  onBot?: (v: boolean) => void;
+  className?: string;
+  label?: string;
+}) {
+  if (!onBot) return null;
   return (
+    <Btn
+      variant="ghost"
+      role="switch"
+      aria-checked={!!bot}
+      aria-label={label}
+      onClick={() => onBot(!bot)}
+      className={cn("flex items-center justify-between gap-3", className)}
+    >
+      <span className="flex items-center gap-2">
+        <span aria-hidden>🤖</span>
+        {label}
+      </span>
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition", bot ? "bg-primary" : "bg-muted")}>
+        <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-foreground transition-all", bot ? "left-6" : "left-1")} />
+      </span>
+    </Btn>
+  );
+}
+
+export function StarLogo({ className }: { className?: string }) {  return (
     <svg viewBox="0 0 100 100" className={className} aria-hidden>
       <polygon
         points="50,4 61,38 97,38 68,59 79,94 50,72 21,94 32,59 3,38 39,38"

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
-import { Btn, StarLogo } from "@/components/ui-kit";
+import { BotToggle, Btn, StarLogo } from "@/components/ui-kit";
 import { Dice } from "@/components/Dice";
-import { canMoveLudo, canRollLudo } from "@/lib/game-rules";
+import { canMoveLudo, canRollLudo, LUDO_SAFE, LUDO_START, ludoAbsCell, tokenRewindPath } from "@/lib/game-rules";
+import { ludoBotChoice } from "@/lib/bots";
 import { cn } from "@/lib/utils";
 
 const TRACK: [number, number][] = [
@@ -12,8 +13,8 @@ const TRACK: [number, number][] = [
   [8, 13], [8, 12], [8, 11], [8, 10], [8, 9], [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [14, 7], [14, 6],
   [13, 6], [12, 6], [11, 6], [10, 6], [9, 6], [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0], [7, 0], [6, 0],
 ];
-const START = [0, 13, 26, 39];
-const SAFE = [0, 8, 13, 21, 26, 34, 39, 47];
+const START = LUDO_START;
+const SAFE = LUDO_SAFE;
 const STRETCH: [number, number][][] = [
   [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
   [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
@@ -49,7 +50,7 @@ function cellOf(pl: number, t: number, p: number): [number, number] {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
+export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<S>) {
   const [s, setS] = useState<S | null>(initial ?? null);
   const [rolling, setRolling] = useState(false);
   const [faces, setFaces] = useState([1, 1, 1, 1]);
@@ -57,39 +58,20 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   const ref = useRef(s);
   ref.current = s;
 
+  const isBot = (p: number) => bot && p !== 0;
+  const label = (p: number) => (isBot(p) ? `🤖 ${NAMES[p]}` : NAMES[p]);
+
   useEffect(() => {
     if (s) onSave(s);
   }, [s, onSave]);
 
-  if (!s)
-    return (
-      <div className="flex flex-col items-center gap-4 px-6 pt-10">
-        <StarLogo className="h-20 w-20 text-secondary animate-bob" />
-        <p className="text-center font-bold">Pass & Play — how many players?</p>
-        {[2, 3, 4].map((n) => (
-          <Btn
-            key={n}
-            className="w-48"
-            onClick={() =>
-              setS({
-                players: n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3],
-                tokens: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]),
-                turn: 0,
-                dice: 1,
-                rolled: false,
-                winners: [],
-              })
-            }
-          >
-            {n} Players
-          </Btn>
-        ))}
-      </div>
-    );
-
-  const cur = s.turn;
   const movable = (st: S, d: number) =>
     st.tokens[st.turn].map((p, i) => (canMoveLudo(p, d) ? i : -1)).filter((i) => i >= 0);
+  /** True when the turn offers a real decision; otherwise the move is forced. */
+  const needsChoice = (st: S) => {
+    const m = movable(st, st.dice);
+    return m.length > 1 && new Set(m.map((i) => st.tokens[st.turn][i])).size > 1;
+  };
 
   function nextTurn(st: S): S {
     const idx = st.players.indexOf(st.turn);
@@ -101,7 +83,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   }
 
   async function roll(player: number) {
-    if (!s || !canRollLudo(player, s.turn, s.rolled, busy.current, s.players)) return;
+    if (!s || !canRollLudo(player, s.turn, s.rolled, busy.current, s.players) || isBot(player)) return;
     busy.current = true;
     setRolling(true);
     sfx.dice();
@@ -118,7 +100,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
     if (m.length === 0) {
       await sleep(900);
       setS(nextTurn(st));
-    } else if (m.length === 1 || new Set(m.map((i) => st.tokens[cur][i])).size === 1) {
+    } else if (!needsChoice(st)) {
       await sleep(350);
       busy.current = false;
       await move(m[0], st);
@@ -146,23 +128,29 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
     }
     let bonus = st0.dice === 6 || p === 56;
     if (p <= 50) {
-      const abs = (START[pl] + p) % 52;
+      const abs = ludoAbsCell(pl, p);
       if (!SAFE.includes(abs)) {
-        const tokens = st.tokens.map((r) => [...r]);
-        let hit = false;
-        for (const o of st.players)
-          if (o !== pl)
-            tokens[o] = tokens[o].map((q) => {
-              if (q >= 0 && q <= 50 && (START[o] + q) % 52 === abs) {
-                hit = true;
-                return -1;
-              }
-              return q;
-            });
-        if (hit) {
-          sfx.capture();
+        const hits: { o: number; idx: number; from: number }[] = [];
+        for (const o of st.players) {
+          if (o === pl) continue;
+          st.tokens[o].forEach((q, idx) => {
+            if (q >= 0 && q <= 50 && ludoAbsCell(o, q) === abs) hits.push({ o, idx, from: q });
+          });
+        }
+        if (hits.length) {
+          // Amplified snake hiss, then the token walks its route back to the yard.
+          sfx.hiss();
+          for (const h of hits) {
+            for (const q of tokenRewindPath(h.from)) {
+              const tokens = st.tokens.map((r) => [...r]);
+              tokens[h.o][h.idx] = q;
+              st = { ...st, tokens };
+              setS(st);
+              sfx.move();
+              await sleep(85);
+            }
+          }
           bonus = true;
-          st = { ...st, tokens };
         }
       }
     }
@@ -173,7 +161,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
         setS(st);
         busy.current = false;
         await sleep(800);
-        onGameOver({ won: st.winners[0] === 0, score: 100, message: `${NAMES[st.winners[0]]} wins the race!` });
+        onGameOver({ won: st.winners[0] === 0, score: 100, message: `${label(st.winners[0])} wins the race!` });
         return;
       }
       bonus = false;
@@ -183,6 +171,80 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
     busy.current = false;
   }
 
+  // Computer seats roll and pick their own move a beat after the state settles.
+  useEffect(() => {
+    if (!bot || !s) return;
+    const p = s.turn;
+    if (!isBot(p) || !s.players.includes(p)) return;
+    if (!s.rolled) {
+      const id = setTimeout(() => void botRoll(p), 620);
+      return () => clearTimeout(id);
+    }
+    if (!needsChoice(s)) return;
+    const t = ludoBotChoice(s.tokens, p, s.dice, s.players);
+    if (t < 0) return;
+    const id = setTimeout(() => void move(t, s), 520);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bot]);
+
+  /** Same dice animation as a human roll, but the bot owns the choice afterwards. */
+  async function botRoll(player: number) {
+    if (!ref.current || ref.current.rolled || ref.current.turn !== player) return;
+    busy.current = true;
+    setRolling(true);
+    sfx.dice();
+    for (let i = 0; i < 8; i++) {
+      setFaces((f) => f.map((v, i) => (i === player ? 1 + Math.floor(Math.random() * 6) : v)));
+      await sleep(70);
+    }
+    const d = 1 + Math.floor(Math.random() * 6);
+    setFaces((f) => f.map((v, i) => (i === player ? d : v)));
+    setRolling(false);
+    const st = { ...ref.current, dice: d, rolled: true };
+    setS(st);
+    const m = movable(st, d);
+    if (m.length === 0) {
+      await sleep(900);
+      setS(nextTurn(st));
+    } else if (!needsChoice(st)) {
+      await sleep(350);
+      busy.current = false;
+      const pick = ludoBotChoice(st.tokens, player, d, st.players);
+      await move(pick < 0 ? m[0] : pick, st);
+      return;
+    }
+    busy.current = false;
+  }
+
+  if (!s)
+    return (
+      <div className="flex flex-col items-center gap-4 px-6 pt-10">
+        <StarLogo className="h-20 w-20 text-secondary animate-bob" />
+        <p className="text-center font-bold">Pass & Play — how many players?</p>
+        <BotToggle bot={bot} onBot={onBot} className="w-48" />
+        {[2, 3, 4].map((n) => (
+          <Btn
+            key={n}
+            className="w-48"
+            onClick={() =>
+              setS({
+                players: n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3],
+                tokens: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]),
+                turn: 0,
+                dice: 1,
+                rolled: false,
+                winners: [],
+              })
+            }
+          >
+            {n} Players
+          </Btn>
+        ))}
+      </div>
+    );
+
+  const cur = s.turn;
   const canMove = s.rolled ? movable(s, s.dice) : [];
   const pct = (n: number) => `${(n / 15) * 100}%`;
 
@@ -201,8 +263,10 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
   return (
     <div className="game-stage">
       <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between px-3 py-2">
-        <span className={cn("font-bold", TEXT[cur])}>● {NAMES[cur]}'s turn</span>
-        <span className="text-xs text-muted-foreground">{s.rolled ? (canMove.length ? "Tap a token" : "No moves") : "Roll your home dice"}</span>
+        <span className={cn("font-bold", TEXT[cur])}>● {label(cur)}'s turn</span>
+        <span className="text-xs text-muted-foreground">
+          {bot ? "vs Computer" : "Pass & Play"} · {s.rolled ? (canMove.length ? "Tap a token" : "No moves") : "Roll your home dice"}
+        </span>
       </div>
       <div className="game-board relative overflow-hidden rounded-lg border-4 border-border bg-board glow">
         {/* track cells */}
@@ -246,7 +310,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
         />
         {/* tokens */}
         {[0, 1, 2, 3].map((pl) => {
-          const active = canRollLudo(pl, cur, s.rolled, rolling, s.players);
+          const active = canRollLudo(pl, cur, s.rolled, rolling, s.players) && !isBot(pl);
           const [r, c] = DICE_POS[pl];
           return (
             <div key={`die-${pl}`} className="absolute z-30" style={{ top: pct(r), left: pct(c), width: pct(1.5), height: pct(1.5) }}>
@@ -256,7 +320,7 @@ export default function Ludo({ initial, onSave, onGameOver }: GameProps<S>) {
           );
         })}
         {placed.map(({ pl, t, r, c, off }) => {
-          const can = pl === cur && canMove.includes(t);
+          const can = pl === cur && canMove.includes(t) && !isBot(pl);
           return (
             <Btn variant="ghost"
               key={`${pl}-${t}`}

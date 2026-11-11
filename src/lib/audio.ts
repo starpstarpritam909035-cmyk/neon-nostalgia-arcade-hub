@@ -42,9 +42,9 @@ function tone(f: number, d: number, type: OscillatorType = "sine", v = 0.2, when
   o.start(t);
   o.stop(t + d + 0.05);
 }
-function noise(d: number, v: number, when = 0, freq = 2000) {
+function noise(d: number, v: number, when = 0, freq = 2000, bus = sfxVol) {
   const c = ac();
-  if (!c || sfxVol <= 0) return;
+  if (!c || bus <= 0) return;
   const t = c.currentTime + when;
   const len = Math.max(1, Math.floor(c.sampleRate * d));
   const buf = c.createBuffer(1, len, c.sampleRate);
@@ -56,7 +56,30 @@ function noise(d: number, v: number, when = 0, freq = 2000) {
   f.type = "bandpass";
   f.frequency.value = freq;
   const g = c.createGain();
-  g.gain.value = v * sfxVol;
+  g.gain.value = v * bus;
+  s.connect(f).connect(g).connect(c.destination);
+  s.start(t);
+}
+/** Filtered noise whose band slides from `from` to `to` Hz — the "shhh" glide of a hiss. */
+function sweepNoise(d: number, v: number, when: number, from: number, to: number, bus = sfxVol) {
+  const c = ac();
+  if (!c || bus <= 0) return;
+  const t = c.currentTime + when;
+  const len = Math.max(1, Math.floor(c.sampleRate * d));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = c.createBufferSource();
+  s.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = "bandpass";
+  f.Q.value = 1.4;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(40, to), t + d);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * bus), t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   s.connect(f).connect(g).connect(c.destination);
   s.start(t);
 }
@@ -83,8 +106,23 @@ function death() {
   }
 }
 
+/**
+ * Snake hiss ("SSSShhhhh!") played when a Ludo token is captured. Its master
+ * gain is pushed 25% above a normal effect so it cuts clearly through the BGM.
+ */
+export const HISS_GAIN = 1.25;
+function hiss() {
+  const p = pf();
+  const bus = sfxVol * HISS_GAIN;
+  sweepNoise(0.5, 0.6, 0, 5200 * p.pitch, 1500 * p.pitch, bus);
+  sweepNoise(0.45, 0.5, 0.28, 2600 * p.pitch, 620 * p.pitch, bus);
+  tone(210 * p.pitch, 0.5, "sawtooth", 0.07, 0.26, 58 * p.pitch, bus);
+  thampi(0.4, 0.7);
+}
+
 export const sfx = {
   click: guard(() => tone(620 * pf().pitch, 0.05, pf().wave, 0.04)),
+  hiss: guard(hiss),
   dice: guard(() => {
     if (diceSound === "digital") {
       for (let i = 0; i < 7; i++) tone((1100 + i * 120) * pf().pitch, 0.025, "sine", 0.09, i * 0.055);

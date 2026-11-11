@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
-import { Btn } from "@/components/ui-kit";
+import { BotToggle, Btn } from "@/components/ui-kit";
 import { Dice } from "@/components/Dice";
 import { LADDERS, SNAKES, ladderCell, ladderMove } from "@/lib/game-rules";
 import { cn } from "@/lib/utils";
@@ -20,10 +20,11 @@ const center = (n: number) => {
   return [c * 10 + 5, r * 10 + 5];
 };
 
-export default function SnakesLadders({ initial, onSave, onGameOver }: GameProps<S>) {
+export default function SnakesLadders({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<S>) {
   const [s, setS] = useState<S | null>(initial ?? null);
   const [rolling, setRolling] = useState(false);
   const busy = useRef(false);
+  const seat = (i: number) => (bot && i !== 0 ? `🤖 ${NAMES[i]}` : NAMES[i]);
   useEffect(() => {
     if (s) onSave(s);
   }, [s, onSave]);
