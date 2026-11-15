@@ -26,6 +26,7 @@ export function TrickTable({
   legal,
   onPlay,
   center,
+  seat = 0,
 }: {
   names: string[];
   counts: number[];
@@ -36,6 +37,8 @@ export function TrickTable({
   legal: Card[];
   onPlay: (c: Card) => void;
   center?: ReactNode;
+  /** Seat whose hand sits at the bottom — seat 0 when bots fill the other chairs. */
+  seat?: number;
 }) {
   return (
     <div className="flex flex-col gap-2 px-2">
@@ -60,13 +63,13 @@ export function TrickTable({
         </div>
         {center && <div className="absolute inset-0 flex items-center justify-center p-4">{center}</div>}
       </div>
-      <div className={cn("flex items-center justify-between px-1 text-xs font-bold", turn === 0 && "text-secondary")}>
-        <span>{names[0]}</span>
-        <span>{info[0]}</span>
+      <div className={cn("flex items-center justify-between px-1 text-xs font-bold", turn === seat && "text-secondary")}>
+        <span>{names[seat]}</span>
+        <span>{info[seat]}</span>
       </div>
       <div className="flex flex-wrap justify-center gap-y-2 pb-2 pl-5">
         {hand.map((c) => {
-          const ok = turn === 0 && legal.some((l) => same(l, c));
+          const ok = turn === seat && legal.some((l) => same(l, c));
           return (
             <button
               key={c.s + c.r}

@@ -40,10 +40,10 @@ export function BotToggle({
   className,
   label = "Play vs Computer",
 }: {
-  bot?: boolean;
-  onBot?: (v: boolean) => void;
-  className?: string;
-  label?: string;
+  bot?: boolean | undefined;
+  onBot?: ((v: boolean) => void) | undefined;
+  className?: string | undefined;
+  label?: string | undefined;
 }) {
   if (!onBot) return null;
   return (

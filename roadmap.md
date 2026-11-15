@@ -10,3 +10,9 @@
 - [x] Add selectable death and dice audio in shared Settings.
 - [x] Expand Carrom with four modes, five skins, transparent coins and five striker decals.
 - [x] Test new rules, saved-match compatibility and desktop/mobile flows.
+
+# Ludo feel, striker freedom and computer opponents
+- [x] Add the capture hiss and a step-by-step rewind when a token is sent home.
+- [x] Let the Carrom striker be dragged anywhere on its baseline and flicked from the same gesture.
+- [x] Add a Play vs Computer switch plus bots for Ludo, Chess, Snakes & Ladders, Carrom and the card games.
+- [x] Verify bot turns, the rewind animation, free-form dragging and hot seat play in the browser.

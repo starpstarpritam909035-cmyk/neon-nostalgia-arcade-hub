@@ -3,7 +3,7 @@ import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
 import { type Card, type Play, deck, shuffle, sortHand, same, trickWinner } from "@/lib/cards";
 import { TrickTable } from "./TrickTable";
-import { Btn } from "@/components/ui-kit";
+import { BotToggle, Btn } from "@/components/ui-kit";
 
 interface S {
   phase: "blind" | "bid" | "play" | "handEnd";
@@ -19,7 +19,6 @@ interface S {
   dealer: number;
   last: string;
 }
-const NAMES = ["You", "Bot West", "Partner", "Bot East"];
 const team = (p: number) => p % 2;
 
 function aiBid(h: Card[]) {
@@ -33,10 +32,11 @@ function aiBid(h: Card[]) {
   return Math.max(1, Math.min(13, Math.round(b)));
 }
 
-function deal(scores: [number, number], bags: [number, number], dealer: number): S {
+/** Bot seats bid from their hand up front; human seats bid at the table. */
+function deal(scores: [number, number], bags: [number, number], dealer: number, bot: boolean): S {
   const d = shuffle(deck(true));
   const hands = [0, 1, 2, 3].map((i) => sortHand(d.slice(i * 13, i * 13 + 13)));
-  const bids = hands.map((h, i) => (i === 0 ? null : aiBid(h)));
+  const bids = hands.map((h, i) => (i === 0 || !bot ? null : aiBid(h)));
   return { phase: "blind", hands, bids, blind: [false, false, false, false], tricks: [0, 0, 0, 0], trick: [], turn: (dealer + 1) % 4, broken: false, scores, bags, dealer, last: "" };
 }
 
@@ -50,6 +50,7 @@ function legalCards(s: S, p: number) {
   return f.length ? f : h;
 }
 
+/** Bot policy: protect a nil, lead aces, and only spend trumps to win. */
 function aiPick(s: S, p: number): Card {
   const L = [...legalCards(s, p)].sort((a, b) => a.r - b.r + (a.s === "S" ? 20 : 0) - (b.s === "S" ? 20 : 0));
   const nil = s.bids[p] === 0;
@@ -69,8 +70,12 @@ function aiPick(s: S, p: number): Card {
   return w.length ? w[0] : L[0];
 }
 
-export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
-  const [s, setS] = useState<S>(initial ?? deal([0, 0], [0, 0], 3));
+export default function Spades({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<S>) {
+  const [s, setS] = useState<S>(initial ?? deal([0, 0], [0, 0], 3, bot));
+  const names = bot ? ["You", "Bot West", "Partner", "Bot East"] : ["You", "West", "Partner", "East"];
+  const bidSeat = s.bids.indexOf(null);
+  /** Whose hand sits at the bottom: you when bots play, otherwise the seat to act. */
+  const owner = bot ? 0 : bidSeat >= 0 ? bidSeat : s.turn;
 
   useEffect(() => onSave(s), [s, onSave]);
 
@@ -93,7 +98,7 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
         sfx.move();
         const tricks = s.tricks.map((v, i) => (i === w ? v + 1 : v));
         if (s.bids[w] === 0 && s.tricks[w] === 0) sfx.fail();
-        const next: S = { ...s, trick: [], turn: w, tricks, last: `${NAMES[w]} won the trick` };
+        const next: S = { ...s, trick: [], turn: w, tricks, last: `${names[w]} won the trick` };
         if (!next.hands[0].length) {
           const scores: [number, number] = [...s.scores];
           const bags: [number, number] = [...s.bags];
@@ -129,12 +134,13 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
       }, 1000);
       return () => clearTimeout(t);
     }
-    if (s.turn !== 0) {
+    if (bot && s.turn !== 0) {
       const t = setTimeout(() => play(s.turn, aiPick(s, s.turn)), 650);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [s]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bot]);
 
   const over = s.phase === "handEnd" && (Math.max(...s.scores) >= 500 || Math.min(...s.scores) <= -200);
 
@@ -144,16 +150,20 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
       if (won) sfx.win();
       else sfx.fail();
       onGameOver({ won, score: Math.max(0, s.scores[0]), message: won ? `Your team wins ${s.scores[0]}–${s.scores[1]}!` : `Opponents win ${s.scores[1]}–${s.scores[0]}` });
-    } else setS(deal(s.scores, s.bags, (s.dealer + 1) % 4));
+    } else setS(deal(s.scores, s.bags, (s.dealer + 1) % 4, bot));
   }
 
   const bid = (n: number, blind = false) => {
+    const p = s.phase === "blind" ? 0 : bidSeat;
+    if (p < 0) return;
     sfx.click();
     const bids = [...s.bids];
-    bids[0] = n;
+    bids[p] = n;
     const bl = [...s.blind];
-    bl[0] = blind;
-    setS({ ...s, bids, blind: bl, phase: "play" });
+    bl[p] = blind;
+    const next: S = { ...s, bids, blind: bl };
+    next.phase = bids.every((b) => b !== null) ? "play" : "bid";
+    setS(next);
   };
 
   const center =
@@ -168,7 +178,7 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
       </div>
     ) : s.phase === "bid" ? (
       <div className="panel flex flex-col items-center gap-2 p-3 text-center">
-        <p className="text-sm font-bold">Your bid (Partner bid {s.bids[2]})</p>
+        <p className="text-sm font-bold">{bidSeat === 0 ? `Your bid (Partner bid ${s.bids[2] ?? "?"})` : `${names[bidSeat]} to bid`}</p>
         <div className="grid grid-cols-7 gap-1">
           {Array.from({ length: 14 }, (_, n) => (
             <button key={n} onClick={() => bid(n)} className="h-8 w-8 rounded bg-primary text-sm font-bold text-primary-foreground active:scale-90">
@@ -183,6 +193,7 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
         <p>Your team: {s.scores[0]} (bags {s.bags[0]})</p>
         <p>Opponents: {s.scores[1]} (bags {s.bags[1]})</p>
         <Btn className="mt-2" onClick={finish}>{over ? "Finish" : "Next Hand"}</Btn>
+        <BotToggle bot={bot} onBot={onBot} className="w-full" />
       </div>
     ) : s.last && !s.trick.length ? (
       <span className="rounded-full bg-background/70 px-3 py-1 text-xs">{s.last}</span>
@@ -198,14 +209,15 @@ export default function Spades({ initial, onSave, onGameOver }: GameProps<S>) {
         <span>Them {s.scores[1]}</span>
       </div>
       <TrickTable
-        names={NAMES}
+        names={names}
         counts={s.hands.map((h) => h.length)}
         info={[0, 1, 2, 3].map((p) => `bid ${bidLabel(p)} · won ${s.tricks[p]}`)}
         trick={s.trick}
         turn={s.phase === "play" && s.trick.length < 4 ? s.turn : -1}
-        hand={s.phase === "blind" ? [] : s.hands[0]}
-        legal={s.phase === "play" && s.turn === 0 && s.trick.length < 4 ? legalCards(s, 0) : []}
-        onPlay={(c) => play(0, c)}
+        seat={owner}
+        hand={s.phase === "blind" ? [] : s.hands[owner]}
+        legal={s.phase === "play" && s.trick.length < 4 && owner === s.turn ? legalCards(s, owner) : []}
+        onPlay={(c) => play(owner, c)}
         center={center}
       />
     </div>

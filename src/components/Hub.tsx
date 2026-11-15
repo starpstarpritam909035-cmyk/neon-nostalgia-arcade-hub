@@ -16,7 +16,7 @@ import {
   saveSettings,
   setSave,
 } from "@/lib/store";
-import { Btn, Header, StarLogo } from "./ui-kit";
+import { Btn, Header, StarLogo, BotToggle } from "./ui-kit";
 import { cn } from "@/lib/utils";
 import Ludo from "@/games/Ludo";
 import Chess from "@/games/Chess";
@@ -102,6 +102,7 @@ export function Hub() {
             onOpen={open}
             onCards={() => setScreen({ k: "cards" })}
             onSettings={() => setScreen({ k: "settings" })}
+            onBot={(v) => setSettings((s) => ({ ...s, bot: v }))}
             onResume={() => slot && setScreen({ k: "game", id: slot.game, initial: slot.state })}
           />
         )}
@@ -110,7 +111,7 @@ export function Hub() {
             <Header title="Card Games" onBack={home} />
             <div className="grid gap-3 p-4">
               {(["solitaire", "hearts", "spades"] as GameId[]).map((id) => (
-                <GameTile key={id} id={id} onClick={() => open(id)} sub={{ solitaire: "Classic Klondike", hearts: "vs 3 AI bots", spades: "Partners vs AI" }[id as "hearts"]} />
+                <GameTile key={id} id={id} onClick={() => open(id)} sub={{ solitaire: settings.bot ? "Computer plays" : "Classic Klondike", hearts: settings.bot ? "vs 3 AI bots" : "4 players, one device", spades: settings.bot ? "Partners vs AI" : "4 players, one device" }[id as "hearts"]} />
               ))}
             </div>
           </div>
@@ -124,7 +125,7 @@ export function Hub() {
             </div>
             {(() => {
               const G = GAMES[screen.id];
-              return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} paused={gameSettings || !!over} />;
+              return <G key={screen.id} initial={screen.initial} onSave={onSave} onGameOver={onGameOver} paused={gameSettings || !!over} bot={settings.bot} onBot={(v: boolean) => setSettings((s) => ({ ...s, bot: v }))} />;
             })()}
           </div>
         )}
@@ -180,6 +181,7 @@ function Dashboard({
   onOpen,
   onCards,
   onSettings,
+  onBot,
   onResume,
 }: {
   settings: Settings;
@@ -187,6 +189,7 @@ function Dashboard({
   onOpen: (id: GameId) => void;
   onCards: () => void;
   onSettings: () => void;
+  onBot: (v: boolean) => void;
   onResume: () => void;
 }) {
   return (
@@ -200,6 +203,9 @@ function Dashboard({
       </div>
       <h1 className="font-display py-4 text-center text-4xl text-title">90s Era</h1>
       <p className="text-center text-xs text-muted-foreground">Multigame Hub · Offline</p>
+      <div className="px-4 pt-4">
+        <BotToggle bot={settings.bot} onBot={onBot} className="w-full" />
+      </div>
       {slot && (
         <div className="px-4 pt-5">
           <Btn variant="secondary" className="w-full py-4" onClick={onResume}>
@@ -211,7 +217,7 @@ function Dashboard({
         <GameTile id="snake" onClick={() => onOpen("snake")} sub="Classic arcade" wide />
         <GameTile id="snakes-ladders" onClick={() => onOpen("snakes-ladders")} sub="Race to 100" wide />
         <GameTile id="ludo" onClick={() => onOpen("ludo")} sub="Four home dice" wide />
-        <GameTile id="chess" onClick={() => onOpen("chess")} sub="2 players" />
+        <GameTile id="chess" onClick={() => onOpen("chess")} sub={settings.bot ? "vs Computer" : "2 players"} />
         <GameTile id="carrom" onClick={() => onOpen("carrom")} sub="4 modes · 5 skins" />
         <GameTile id="cards" onClick={onCards} sub="Solitaire · Hearts · Spades" wide />
       </div>
@@ -313,6 +319,12 @@ function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings;
               </Btn>
             ))}
           </div>
+        </Section>
+        <Section title="Computer Player">
+          <BotToggle bot={settings.bot} onBot={(v) => up({ bot: v })} className="w-full" />
+          <p className="mt-2 text-xs text-muted-foreground">
+            Bots take the other seats in Ludo, Chess, Snake &amp; Ladders, Carrom and the card games, and can play Solitaire for you.
+          </p>
         </Section>
         <Section title="Music & Sound">
           <Toggle label="Music" on={settings.music} onChange={(v) => up({ music: v })} />

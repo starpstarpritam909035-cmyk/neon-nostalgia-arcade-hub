@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carromRack, expireCarromTurn, normalizeCarrom, resolveCarromShot } from "@/lib/carrom-rules";
+import { baselineY, carromRack, clampToBaseline, expireCarromTurn, normalizeCarrom, resolveCarromShot } from "@/lib/carrom-rules";
 
 describe("Carrom modes and save compatibility", () => {
   it("preserves the positions, scores and current turn in an existing save", () => {
@@ -35,5 +35,13 @@ describe("Carrom modes and save compatibility", () => {
   it("a pocketed striker loses one point without a negative score or bonus turn", () => {
     const r = resolveCarromShot(normalizeCarrom(), carromRack(), [], true);
     expect(r.score).toEqual([0, 0]); expect(r.keep).toBe(false); expect(r.turn).toBe(1);
+  });
+  it("keeps a dragged striker inside its own baseline band", () => {
+    expect(clampToBaseline(500, 400, 0)).toEqual([278, 310]);
+    expect(clampToBaseline(10, 0, 1)).toEqual([82, 50]);
+  });
+  it("gives an older save a striker resting on its player's baseline", () => {
+    expect(normalizeCarrom({ turn: 1 }).strikerY).toBe(baselineY(1));
+    expect(normalizeCarrom({ turn: 0, strikerX: 120 }).strikerX).toBe(120);
   });
 });

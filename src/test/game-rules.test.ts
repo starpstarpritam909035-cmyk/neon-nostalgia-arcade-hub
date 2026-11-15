@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveLudo, canRollLudo, ladderMove } from "@/lib/game-rules";
+import { canMoveLudo, canRollLudo, ladderMove, tokenRewindPath } from "@/lib/game-rules";
 import { AUDIO_PROFILES, MUSIC_TRACKS } from "@/lib/audio-profiles";
 
 describe("game rules", () => {
@@ -34,5 +34,12 @@ describe("game rules", () => {
   it("climbs ladders and slides down snakes", () => {
     expect(ladderMove(1, 3).destination).toBe(25);
     expect(ladderMove(24, 3).destination).toBe(5);
+  });
+  it("walks a captured token back cell by cell into its home yard", () => {
+    expect(tokenRewindPath(6)).toEqual([5, 4, 3, 2, 1, 0, -1]);
+    expect(tokenRewindPath(0)).toEqual([-1]);
+    const long = tokenRewindPath(30);
+    expect(long[long.length - 1]).toBe(-1);
+    expect(long).toEqual([28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 0, -1]);
   });
 });

@@ -29,10 +29,19 @@ export default function SnakesLadders({ initial, onSave, onGameOver, bot = false
     if (s) onSave(s);
   }, [s, onSave]);
 
+  // Computer seats roll the moment the state machine hands them the turn.
+  useEffect(() => {
+    if (!bot || !s || rolling || s.turn === 0 || busy.current) return;
+    const id = setTimeout(() => void roll(), 700);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bot, rolling]);
+
   if (!s)
     return (
       <div className="flex flex-col items-center gap-3 pt-10">
         <p className="font-bold">How many players?</p>
+        <BotToggle bot={bot} onBot={onBot} className="w-48" />
         {[2, 3, 4].map((n) => (
           <Btn key={n} className="w-48" onClick={() => setS({ players: n, pos: Array(n).fill(0), turn: 0, dice: 1 })}>
             {n} Players
@@ -66,7 +75,7 @@ export default function SnakesLadders({ initial, onSave, onGameOver, bot = false
       setS({ ...s, dice: d, pos });
       busy.current = false;
       await sleep(600);
-      onGameOver({ won: s.turn === 0, score: 100, message: `${NAMES[s.turn]} reached 100!` });
+      onGameOver({ won: s.turn === 0, score: 100, message: `${seat(s.turn)} reached 100!` });
       return;
     }
     setS({ ...s, dice: d, pos, turn: d === 6 ? s.turn : (s.turn + 1) % s.players });
@@ -76,7 +85,7 @@ export default function SnakesLadders({ initial, onSave, onGameOver, bot = false
   return (
     <div className="game-stage">
       <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between px-3 py-2">
-        <span className="font-bold">● {NAMES[s.turn]}'s turn</span>
+        <span className="font-bold">● {seat(s.turn)}'s turn</span>
         <span className="text-xs text-muted-foreground">Exact 100 wins · 6 rolls again</span>
       </div>
       <div className="game-board relative grid grid-cols-10 grid-rows-10 overflow-hidden rounded-lg border-4 border-border bg-board">

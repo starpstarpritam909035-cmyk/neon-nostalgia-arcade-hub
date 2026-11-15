@@ -1,79 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
-import { type Card, deck, isRed, shuffle, SUIT_SYM, SUITS } from "@/lib/cards";
-import { PlayingCard, Btn } from "@/components/ui-kit";
+import { type Card } from "@/lib/cards";
+import { SUIT_SYM, SUITS } from "@/lib/cards";
+import { type Dst, type SolitaireState, type Src, canDrop, cardsOf, deal, doMove } from "@/lib/solitaire-rules";
+import { solitaireBotStep } from "@/lib/bots";
+import { BotToggle, Btn, PlayingCard } from "@/components/ui-kit";
 
-interface T {
-  c: Card;
-  up: boolean;
-}
-interface S {
-  stock: Card[];
-  waste: Card[];
-  found: Card[][];
-  tab: T[][];
-  moves: number;
-  score: number;
-}
-type Src = { from: "waste" } | { from: "found"; i: number } | { from: "tab"; i: number; j: number };
-type Dst = { to: "found"; i: number } | { to: "tab"; i: number };
-
-function deal(): S {
-  const d = shuffle(deck(false));
-  const tab: T[][] = [];
-  let k = 0;
-  for (let i = 0; i < 7; i++) {
-    tab.push([]);
-    for (let j = 0; j <= i; j++) tab[i].push({ c: d[k++], up: j === i });
-  }
-  return { stock: d.slice(k), waste: [], found: [[], [], [], []], tab, moves: 0, score: 0 };
-}
-
-function cardsOf(s: S, src: Src): Card[] {
-  if (src.from === "waste") return s.waste.length ? [s.waste[s.waste.length - 1]] : [];
-  if (src.from === "found") return s.found[src.i].length ? [s.found[src.i][s.found[src.i].length - 1]] : [];
-  return s.tab[src.i].slice(src.j).map((t) => t.c);
-}
-function canDrop(s: S, cards: Card[], d: Dst): boolean {
-  const c = cards[0];
-  if (!c) return false;
-  if (d.to === "found") {
-    if (cards.length !== 1) return false;
-    const f = s.found[d.i];
-    if (!f.length) return c.r === 1 && SUITS.indexOf(c.s) === d.i;
-    const top = f[f.length - 1];
-    return top.s === c.s && c.r === top.r + 1;
-  }
-  const col = s.tab[d.i];
-  if (!col.length) return c.r === 13;
-  const top = col[col.length - 1];
-  return top.up && isRed(top.c.s) !== isRed(c.s) && c.r === top.c.r - 1;
-}
-function doMove(s: S, src: Src, d: Dst): S {
-  const cards = cardsOf(s, src);
-  const n: S = { ...s, waste: [...s.waste], found: s.found.map((f) => [...f]), tab: s.tab.map((t) => [...t]), moves: s.moves + 1 };
-  if (src.from === "waste") n.waste.pop();
-  else if (src.from === "found") n.found[src.i].pop();
-  else {
-    n.tab[src.i] = n.tab[src.i].slice(0, src.j);
-    const col = n.tab[src.i];
-    if (col.length && !col[col.length - 1].up) {
-      col[col.length - 1] = { ...col[col.length - 1], up: true };
-      n.score += 5;
-    }
-  }
-  if (d.to === "found") {
-    n.found[d.i].push(cards[0]);
-    n.score += 10;
-  } else n.tab[d.i].push(...cards.map((c) => ({ c, up: true })));
-  return n;
-}
-
-export default function Solitaire({ initial, onSave, onGameOver }: GameProps<S>) {
-  const [s, setS] = useState<S>(initial ?? deal());
+export default function Solitaire({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<SolitaireState>) {
+  const [s, setS] = useState<SolitaireState>(initial ?? deal());
   const [drag, setDrag] = useState<{ src: Src; x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
   const done = useRef(false);
+  const draws = useRef(0);
 
   useEffect(() => {
     onSave(s);
@@ -83,6 +21,25 @@ export default function Solitaire({ initial, onSave, onGameOver }: GameProps<S>)
       setTimeout(() => onGameOver({ won: true, score: s.score + 100, message: `You solved it in ${s.moves} moves!` }), 800);
     }
   }, [s, onSave, onGameOver]);
+
+  // Computer seat: play the best transfer it can find, otherwise draw.
+  useEffect(() => {
+    if (!bot || done.current) return;
+    const id = setTimeout(() => {
+      const step = solitaireBotStep(s);
+      if (step) {
+        draws.current = 0;
+        sfx.card();
+        setS(doMove(s, step.src, step.dst));
+        return;
+      }
+      // A full pass of the stock with nothing to play means the deal is stuck.
+      if (draws.current++ > s.stock.length + s.waste.length) return;
+      drawStock();
+    }, 620);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bot]);
 
   function tryAuto(src: Src) {
     const cards = cardsOf(s, src);
@@ -150,6 +107,7 @@ export default function Solitaire({ initial, onSave, onGameOver }: GameProps<S>)
           Give up
         </Btn>
       </div>
+      <BotToggle bot={bot} onBot={onBot} label="Computer plays" className="w-full" />
       <div className="felt-stage mx-auto w-full max-w-md rounded-lg bg-felt p-2">
         <div className="flex gap-1">
           <button onClick={drawStock} className={`${W} ${H}`} aria-label="Draw">
@@ -197,10 +155,10 @@ export default function Solitaire({ initial, onSave, onGameOver }: GameProps<S>)
           ))}
         </div>
       </div>
-      <p className="text-center text-xs text-muted-foreground">Drag cards to move · tap a card to auto-move</p>
+      <p className="text-center text-xs text-muted-foreground">{bot ? "The computer is playing this deal" : "Drag cards to move · tap a card to auto-move"}</p>
       {drag?.moved && (
         <div className="pointer-events-none fixed z-50" style={{ left: drag.x - drag.ox, top: drag.y - drag.oy }}>
-          {cardsOf(s, drag.src).map((c, k) => (
+          {cardsOf(s, drag.src).map((c: Card, k) => (
             <div key={k} className="w-[calc((100vw-3rem)/7)] max-w-[56px]" style={{ marginTop: k ? -52 : 0 }}>
               <PlayingCard card={c} className={`${H} w-full shadow-2xl`} />
             </div>

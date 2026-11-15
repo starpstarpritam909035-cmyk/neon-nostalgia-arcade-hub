@@ -3,7 +3,7 @@ import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
 import { type Card, type Play, deck, shuffle, sortHand, same, trickWinner } from "@/lib/cards";
 import { TrickTable } from "./TrickTable";
-import { Btn } from "@/components/ui-kit";
+import { BotToggle, Btn } from "@/components/ui-kit";
 
 interface S {
   hands: Card[][];
@@ -16,7 +16,6 @@ interface S {
   phase: "play" | "handEnd";
   last: string;
 }
-const NAMES = ["You", "Bot West", "Bot North", "Bot East"];
 const pts = (c: Card) => (c.s === "H" ? 1 : c.s === "S" && c.r === 12 ? 13 : 0);
 
 function dealHand(scores: number[]): S {
@@ -43,6 +42,7 @@ function legalCards(s: S, p: number): Card[] {
   return h;
 }
 
+/** Bot policy: duck cheap tricks, dodge the Queen, and dump points when stuck. */
 function aiPick(s: S, p: number): Card {
   const L = legalCards(s, p);
   const asc = [...L].sort((a, b) => a.r - b.r);
@@ -69,8 +69,11 @@ function aiPick(s: S, p: number): Card {
   return asc[asc.length - 1];
 }
 
-export default function Hearts({ initial, onSave, onGameOver }: GameProps<S>) {
+export default function Hearts({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<S>) {
   const [s, setS] = useState<S>(initial ?? dealHand([0, 0, 0, 0]));
+  const names = bot ? ["You", "Bot West", "Bot North", "Bot East"] : ["You", "West", "North", "East"];
+  /** Whose hand sits at the bottom: only you when bots play, otherwise the active seat. */
+  const owner = bot ? 0 : s.turn;
 
   useEffect(() => onSave(s), [s, onSave]);
 
@@ -91,25 +94,26 @@ export default function Hearts({ initial, onSave, onGameOver }: GameProps<S>) {
         if (gained >= 13) sfx.fail();
         else sfx.move();
         const taken = s.taken.map((v, i) => (i === w ? v + gained : v));
-        const next: S = { ...s, trick: [], turn: w, taken, first: false, last: `${NAMES[w]} took the trick${gained ? ` (+${gained})` : ""}` };
+        const next: S = { ...s, trick: [], turn: w, taken, first: false, last: `${names[w]} took the trick${gained ? ` (+${gained})` : ""}` };
         if (next.hands[0].length === 0) {
           const moon = taken.findIndex((v) => v === 26);
           const add = moon >= 0 ? taken.map((_, i) => (i === moon ? 0 : 26)) : taken;
           const scores = s.scores.map((v, i) => v + add[i]);
           next.scores = scores;
           next.phase = "handEnd";
-          next.last = moon >= 0 ? `🌙 ${NAMES[moon]} shot the moon!` : "Hand complete";
+          next.last = moon >= 0 ? `🌙 ${names[moon]} shot the moon!` : "Hand complete";
         }
         setS(next);
       }, 1000);
       return () => clearTimeout(t);
     }
-    if (s.turn !== 0) {
+    if (bot && s.turn !== 0) {
       const t = setTimeout(() => play(s.turn, aiPick(s, s.turn)), 650);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [s]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bot]);
 
   const over = s.phase === "handEnd" && Math.max(...s.scores) >= 100;
 
@@ -119,30 +123,32 @@ export default function Hearts({ initial, onSave, onGameOver }: GameProps<S>) {
       const won = s.scores[0] === min;
       if (won) sfx.win();
       else sfx.fail();
-      onGameOver({ won, score: Math.max(0, 100 - s.scores[0]), message: won ? `You win with ${s.scores[0]} points!` : `${NAMES[s.scores.indexOf(min)]} wins. You: ${s.scores[0]}` });
+      onGameOver({ won, score: Math.max(0, 100 - s.scores[0]), message: won ? `You win with ${s.scores[0]} points!` : `${names[s.scores.indexOf(min)]} wins. You: ${s.scores[0]}` });
     } else setS(dealHand(s.scores));
   }
 
   return (
     <TrickTable
-      names={NAMES}
+      names={names}
       counts={s.hands.map((h) => h.length)}
       info={s.scores.map((v, i) => `${v} pts · hand ${s.taken[i]}`)}
       trick={s.trick}
       turn={s.phase === "play" && s.trick.length < 4 ? s.turn : -1}
-      hand={s.hands[0]}
-      legal={s.phase === "play" && s.turn === 0 && s.trick.length < 4 ? legalCards(s, 0) : []}
-      onPlay={(c) => play(0, c)}
+      seat={owner}
+      hand={s.hands[owner]}
+      legal={s.phase === "play" && s.trick.length < 4 && owner === s.turn ? legalCards(s, owner) : []}
+      onPlay={(c) => play(owner, c)}
       center={
         s.phase === "handEnd" ? (
           <div className="panel flex flex-col items-center gap-2 p-4 text-center">
             <p className="font-bold">{s.last}</p>
             {s.scores.map((v, i) => (
               <div key={i} className="text-sm">
-                {NAMES[i]}: {v}
+                {names[i]}: {v}
               </div>
             ))}
             <Btn onClick={nextHand}>{over ? "Finish" : "Next Hand"}</Btn>
+            <BotToggle bot={bot} onBot={onBot} className="w-full" />
           </div>
         ) : s.last && !s.trick.length ? (
           <span className="rounded-full bg-background/70 px-3 py-1 text-xs">{s.last}</span>
