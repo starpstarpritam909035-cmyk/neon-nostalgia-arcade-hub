@@ -262,7 +262,7 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
 
   return (
     <div className="game-stage">
-      <div className="panel flex w-full max-w-[var(--board-size)] items-center justify-between px-3 py-2">
+      <div className="panel ludo-turn-panel flex w-full max-w-[var(--board-size)] items-center justify-between px-3 py-2">
         <span className={cn("font-bold", TEXT[cur])}>● {label(cur)}'s turn</span>
         <span className="text-xs text-muted-foreground">
           {bot ? "vs Computer" : "Pass & Play"} · {s.rolled ? (canMove.length ? "Tap a token" : "No moves") : "Roll your home dice"}
@@ -274,7 +274,7 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
           <div
             key={i}
             className={cn(
-              "absolute border border-board-line/40",
+              "ludo-track-cell absolute border border-board-line/40",
               START.includes(i) && COLORS[START.indexOf(i)],
             )}
             style={{ top: pct(r), left: pct(c), width: pct(1), height: pct(1) }}
@@ -284,12 +284,12 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
         ))}
         {STRETCH.map((cells, pl) =>
           cells.map(([r, c], k) => (
-            <div key={`${pl}-${k}`} className={cn("absolute border border-board-line/40", COLORS[pl])} style={{ top: pct(r), left: pct(c), width: pct(1), height: pct(1) }} />
+          <div key={`${pl}-${k}`} className={cn("ludo-track-cell absolute border border-board-line/40", COLORS[pl])} style={{ top: pct(r), left: pct(c), width: pct(1), height: pct(1) }} />
           )),
         )}
         {/* homes */}
         {QUAD.map(([r, c], pl) => (
-          <div key={pl} className={cn("absolute p-[3%]", COLORS[pl])} style={{ top: pct(r), left: pct(c), width: pct(6), height: pct(6) }}>
+          <div key={pl} className={cn("ludo-home-base absolute p-[3%]", COLORS[pl])} style={{ top: pct(r), left: pct(c), width: pct(6), height: pct(6) }}>
             <div className="relative h-full w-full rounded-md bg-board">
               <div className={cn("absolute left-1/2 top-1/2 h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2", TEXT[pl])}>
                 <StarLogo className="h-full w-full drop-shadow" />
@@ -299,15 +299,17 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
         ))}
         {/* center */}
         <div
-          className="absolute"
+          className="ludo-core absolute flex items-center justify-center"
           style={{
             top: pct(6),
             left: pct(6),
             width: pct(3),
             height: pct(3),
-            background: "conic-gradient(from -45deg, var(--p2) 0 90deg, var(--p3) 90deg 180deg, var(--p4) 180deg 270deg, var(--p1) 270deg 360deg)",
           }}
-        />
+        >
+          <span className="ludo-core-cyber" aria-hidden="true">NET//CORE<br />SYNC 04/04</span>
+          <span className="ludo-core-tiki" aria-hidden="true"><i /><b>✹</b><i /></span>
+        </div>
         {/* tokens */}
         {[0, 1, 2, 3].map((pl) => {
           const active = canRollLudo(pl, cur, s.rolled, rolling, s.players) && !isBot(pl);

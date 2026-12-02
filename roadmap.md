@@ -16,3 +16,8 @@
 - [x] Let the Carrom striker be dragged anywhere on its baseline and flicked from the same gesture.
 - [x] Add a Play vs Computer switch plus bots for Ludo, Chess, Snakes & Ladders, Carrom and the card games.
 - [x] Verify bot turns, the rewind animation, free-form dragging and hot seat play in the browser.
+
+# Ludo board styles
+- [x] Add persistent Classic, Cyberpunk Netrunner and Tiki Jungle board-style choices in Settings.
+- [x] Scope the two new visual skins to Ludo and preserve its game state, rules and four-dice flow.
+- [ ] Verify both skins and the back control in the preview.

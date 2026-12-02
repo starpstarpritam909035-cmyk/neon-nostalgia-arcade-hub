@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEATH_SOUNDS, DICE_SOUNDS } from "@/lib/audio-profiles";
 import { HISS_GAIN } from "@/lib/audio";
-import { loadSettings, saveSettings } from "@/lib/store";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "@/lib/store";
 afterEach(() => localStorage.clear());
 describe("event audio preferences", () => {
   it("offers Funny and Serious death profiles", () => {
@@ -26,5 +26,10 @@ describe("event audio preferences", () => {
     expect(loadSettings().bot).toBe(true);
     saveSettings({ ...loadSettings(), bot: false });
     expect(loadSettings().bot).toBe(false);
+  });
+  it("keeps the original Ludo board style by default and persists style choices", () => {
+    expect(DEFAULT_SETTINGS.ludoTheme).toBe("classic");
+    saveSettings({ ...loadSettings(), ludoTheme: "cyberpunk" });
+    expect(loadSettings().ludoTheme).toBe("cyberpunk");
   });
 });

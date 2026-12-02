@@ -3,6 +3,7 @@ import { setAudio, unlockAudio } from "@/lib/audio";
 import {
   type GameId,
   type GameResult,
+  type LudoThemeId,
   type SaveSlot,
   type Settings,
   type ThemeId,
@@ -39,6 +40,11 @@ const THEMES: { id: ThemeId; name: string; desc: string }[] = [
   { id: "futuristic", name: "Futuristic", desc: "Cyberpunk grids" },
   { id: "jungle", name: "Jungle", desc: "Wild flora & wood" },
   { id: "indian", name: "Indian Style", desc: "Festive mandalas" },
+];
+const LUDO_THEMES: { id: LudoThemeId; name: string; desc: string }[] = [
+  { id: "classic", name: "Classic Board", desc: "Original 90s Era colors" },
+  { id: "cyberpunk", name: "Cyberpunk 2077 Netrunner", desc: "Neon matrix and server core" },
+  { id: "tiki", name: "Tiki Jungle & Coastline", desc: "Tropical camps and carved shrine" },
 ];
 const AVATARS = ["🕹️", "👾", "🦖", "🐯", "🦚", "🚀", "😎", "🤖"];
 
@@ -118,7 +124,7 @@ export function Hub() {
         )}
         {screen.k === "settings" && <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />}
         {screen.k === "game" && (
-          <div className="game-experience flex-1 pb-6" data-game={screen.id}>
+          <div className="game-experience flex-1 pb-6" data-game={screen.id} data-ludo-theme={screen.id === "ludo" ? settings.ludoTheme : undefined}>
             <Header title={GAME_NAMES[screen.id]} onBack={home} right={<Btn variant="ghost" className="p-2" aria-label="Game settings" title="Music and theme settings" onClick={() => setGameSettings(true)}><Settings2 size={20} /></Btn>} />
             <div className="flex flex-wrap justify-center gap-2 px-2 pb-3">
               {(["snake", "snakes-ladders", "ludo", "carrom"] as GameId[]).map((id) => <Btn key={id} variant={screen.id === id ? "secondary" : "ghost"} className="px-2 py-2 text-xs" onClick={() => { if (screen.id !== id) open(id); }}>{GAME_NAMES[id]}</Btn>)}
@@ -316,6 +322,22 @@ function SettingsScreen({ settings, setSettings, onBack }: { settings: Settings;
               >
                 <span className="block font-display text-[10px] text-title">{t.name}</span>
                 <span className="text-[11px] text-muted-foreground">{t.desc}</span>
+              </Btn>
+            ))}
+          </div>
+        </Section>
+        <Section title="Ludo Board Style">
+          <div className="grid gap-2">
+            {LUDO_THEMES.map((style) => (
+              <Btn
+                key={style.id}
+                variant="ghost"
+                aria-pressed={settings.ludoTheme === style.id}
+                onClick={() => up({ ludoTheme: style.id })}
+                className={cn("rounded-lg border-2 p-3 text-left", settings.ludoTheme === style.id ? "border-primary glow" : "border-border")}
+              >
+                <span className="block font-display text-[10px] text-title">{style.name}</span>
+                <span className="text-[11px] text-muted-foreground">{style.desc}</span>
               </Btn>
             ))}
           </div>
