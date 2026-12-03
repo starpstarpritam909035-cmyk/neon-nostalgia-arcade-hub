@@ -304,6 +304,192 @@
 .carrom-pocket-pulses span:nth-child(3) { left: 3.9%; bottom: 3.9%; }
 .carrom-pocket-pulses span:nth-child(4) { right: 3.9%; bottom: 3.9%; }
 @keyframes pocket-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+
+/* Ludo-only skin hooks; the game wrapper scopes these tokens away from other games. */
+.ludo-core {
+  background: conic-gradient(from -45deg, var(--p2) 0 90deg, var(--p3) 90deg 180deg, var(--p4) 180deg 270deg, var(--p1) 270deg 360deg);
+  pointer-events: none;
+}
+.ludo-core-cyber, .ludo-core-tiki { display: none; }
+.game-experience[data-ludo-theme="cyberpunk"] {
+  --background: #060810;
+  --foreground: oklch(0.94 0.025 200);
+  --card: oklch(0.14 0.025 250);
+  --card-foreground: oklch(0.94 0.025 200);
+  --primary: #ff0055;
+  --primary-foreground: #060810;
+  --secondary: #00f0ff;
+  --secondary-foreground: #060810;
+  --accent: #fcee0a;
+  --accent-foreground: #060810;
+  --muted: oklch(0.2 0.025 250);
+  --muted-foreground: oklch(0.77 0.035 205);
+  --border: #00f0ff;
+  --board: oklch(0.16 0.025 250);
+  --board-line: #00f0ff;
+  --p1: #ff0055;
+  --p2: #39ff14;
+  --p3: #fcee0a;
+  --p4: #00f0ff;
+  --glass-highlight: oklch(0.95 0.025 200 / 0.42);
+  --glass-stroke: oklch(0.8 0.12 200 / 0.48);
+  --glass-frost: oklch(0.62 0.09 200 / 0.12);
+  --glass-shadow-color: oklch(0.04 0.015 250 / 0.78);
+  --gradient-title: linear-gradient(90deg, var(--p1), var(--p4), var(--p3));
+  --title-glow: 0 0 12px color-mix(in oklab, var(--p4) 55%, transparent);
+  --shadow-glow: 0 0 0 1px var(--p4), 0 0 22px color-mix(in oklab, var(--p4) 42%, transparent);
+  --board-depth: 0 7px 0 color-mix(in oklab, var(--board-line) 75%, var(--background)), 0 18px 32px -12px var(--glass-shadow-color), inset 0 1px 0 var(--glass-highlight);
+  --token-depth: inset 0 2px 3px var(--glass-highlight), inset 0 -3px 4px var(--glass-shadow-color), 0 3px 0 var(--board-line), 0 0 12px color-mix(in oklab, currentColor 50%, transparent);
+  color: var(--foreground);
+  background-color: var(--background);
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--p4) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--p4) 10%, transparent) 1px, transparent 1px),
+    radial-gradient(ellipse at top, color-mix(in oklab, var(--p1) 11%, transparent), transparent 62%);
+  background-size: 30px 30px, 30px 30px, auto;
+}
+.game-experience[data-ludo-theme="cyberpunk"] .panel {
+  border: 1px solid var(--p4);
+  border-radius: 0;
+  clip-path: polygon(0.7rem 0, 100% 0, 100% calc(100% - 0.7rem), calc(100% - 0.7rem) 100%, 0 100%, 0 0.7rem);
+  background-color: color-mix(in oklab, var(--card) 92%, transparent);
+  background-image: linear-gradient(125deg, color-mix(in oklab, var(--p4) 12%, transparent), transparent 55%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--p4) 18%, transparent), 0 0 12px color-mix(in oklab, var(--p4) 18%, transparent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.game-experience[data-ludo-theme="cyberpunk"] .game-board {
+  border-color: var(--p4);
+  background-image: repeating-linear-gradient(0deg, color-mix(in oklab, var(--p4) 5%, transparent) 0 1px, transparent 1px 7px);
+}
+.game-experience[data-ludo-theme="cyberpunk"] .game-board::after,
+.game-experience[data-ludo-theme="tiki"] .game-board::after { z-index: 1; }
+.game-experience[data-ludo-theme="cyberpunk"] .ludo-track-cell { border-color: color-mix(in oklab, var(--p4) 62%, transparent); }
+.game-experience[data-ludo-theme="cyberpunk"] .game-board .bg-p1,
+.game-experience[data-ludo-theme="cyberpunk"] .game-board .bg-p2,
+.game-experience[data-ludo-theme="cyberpunk"] .game-board .bg-p3,
+.game-experience[data-ludo-theme="cyberpunk"] .game-board .bg-p4 {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 22%, transparent), 0 0 9px color-mix(in oklab, currentColor 40%, transparent);
+}
+.game-experience[data-ludo-theme="cyberpunk"] .ludo-turn-panel { text-transform: uppercase; }
+.game-experience[data-ludo-theme="cyberpunk"] .ludo-core {
+  z-index: 2;
+  border: 2px solid var(--p4);
+  background: radial-gradient(circle at center, oklch(0.14 0.025 250), #060810 70%);
+  box-shadow: inset 0 0 12px color-mix(in oklab, var(--p4) 25%, transparent), 0 0 16px color-mix(in oklab, var(--p4) 62%, transparent);
+}
+.game-experience[data-ludo-theme="cyberpunk"] .ludo-core-cyber {
+  position: relative;
+  z-index: 2;
+  display: block;
+  color: var(--p4);
+  font: 700 0.38rem/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+  text-shadow: 0 0 7px var(--p4);
+}
+.game-experience[data-ludo-theme="cyberpunk"] .ludo-core-cyber::after {
+  display: block;
+  content: "NET: 04 · LINK: ON";
+  margin-top: 2px;
+  color: var(--p3);
+  font-size: 0.28rem;
+}
+
+.game-experience[data-ludo-theme="tiki"] {
+  --background: oklch(0.9 0.07 205);
+  --foreground: oklch(0.24 0.065 155);
+  --card: oklch(0.94 0.045 90);
+  --card-foreground: oklch(0.25 0.06 145);
+  --primary: oklch(0.57 0.19 27);
+  --primary-foreground: oklch(0.98 0.025 90);
+  --secondary: oklch(0.78 0.15 78);
+  --secondary-foreground: oklch(0.27 0.065 48);
+  --accent: oklch(0.65 0.13 220);
+  --accent-foreground: oklch(0.98 0.02 200);
+  --muted: oklch(0.83 0.07 160);
+  --muted-foreground: oklch(0.36 0.07 150);
+  --border: oklch(0.5 0.09 60);
+  --board: oklch(0.84 0.1 78);
+  --board-line: oklch(0.43 0.09 52);
+  --p1: oklch(0.56 0.19 27);
+  --p2: oklch(0.53 0.14 145);
+  --p3: oklch(0.78 0.15 78);
+  --p4: oklch(0.62 0.13 220);
+  --glass-highlight: oklch(1 0.03 90 / 0.6);
+  --glass-stroke: oklch(0.45 0.07 55 / 0.35);
+  --glass-frost: oklch(0.97 0.04 90 / 0.22);
+  --glass-shadow-color: oklch(0.25 0.06 50 / 0.36);
+  --gradient-title: linear-gradient(90deg, var(--p1), var(--p2), var(--p4));
+  --title-glow: 0 2px 0 color-mix(in oklab, var(--board-line) 70%, transparent);
+  --shadow-glow: 0 0 0 1px var(--board-line), 0 7px 18px -8px var(--glass-shadow-color);
+  --board-depth: 0 7px 0 color-mix(in oklab, var(--board-line) 80%, var(--background)), 0 18px 32px -12px var(--glass-shadow-color), inset 0 1px 0 var(--glass-highlight);
+  --token-depth: inset 0 2px 3px var(--glass-highlight), inset 0 -3px 4px var(--glass-shadow-color), 0 3px 0 var(--board-line), 0 5px 5px var(--glass-shadow-color);
+  color: var(--foreground);
+  background-color: var(--background);
+  background-image:
+    linear-gradient(180deg, oklch(0.91 0.08 205 / 0.96) 0%, oklch(0.77 0.11 205 / 0.94) 56%, oklch(0.79 0.1 175 / 0.96) 100%),
+    repeating-linear-gradient(120deg, color-mix(in oklab, var(--p2) 5%, transparent) 0 2px, transparent 2px 9px);
+}
+.game-experience[data-ludo-theme="tiki"] .panel {
+  border: 1px solid color-mix(in oklab, var(--board-line) 70%, var(--p3));
+  border-radius: 0.5rem 0 0.5rem 0;
+  background-color: color-mix(in oklab, var(--card) 88%, transparent);
+  background-image: linear-gradient(135deg, color-mix(in oklab, var(--p3) 22%, transparent), transparent 65%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 5px 12px -7px var(--glass-shadow-color);
+  font-family: Georgia, ui-serif, serif;
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-turn-panel::before {
+  content: "🐚";
+  margin-right: 0.45rem;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.game-experience[data-ludo-theme="tiki"] .game-board {
+  border-color: var(--board-line);
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--board-line) 10%, transparent) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--board-line) 8%, transparent) 0 1px, transparent 1px 25px);
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-track-cell,
+.game-experience[data-ludo-theme="tiki"] .ludo-home-base {
+  background-image: repeating-linear-gradient(0deg, color-mix(in oklab, var(--board-line) 10%, transparent) 0 1px, transparent 1px 8px);
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-track-cell { border-color: color-mix(in oklab, var(--board-line) 55%, transparent); }
+.game-experience[data-ludo-theme="tiki"] .ludo-core {
+  z-index: 2;
+  border: 3px solid color-mix(in oklab, var(--board-line) 76%, var(--p3));
+  background:
+    radial-gradient(ellipse at 50% 20%, color-mix(in oklab, var(--p3) 55%, transparent), transparent 45%),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--board-line) 26%, transparent) 0 3px, transparent 3px 10px),
+    var(--board);
+  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--p3) 28%, transparent), 0 4px 0 var(--board-line), 0 7px 12px var(--glass-shadow-color);
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-core-tiki {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--board-line);
+  font: 700 0.6rem/0.8 Georgia, ui-serif, serif;
+  text-shadow: 0 1px 0 var(--glass-highlight);
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-core-tiki::before {
+  position: absolute;
+  z-index: -1;
+  inset: -5px -7px;
+  border: 1px solid color-mix(in oklab, var(--board-line) 65%, transparent);
+  border-radius: 50% 50% 4px 4px;
+  background: color-mix(in oklab, var(--p3) 22%, var(--board));
+  content: "";
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-core-tiki i {
+  display: block;
+  width: 1.15rem;
+  height: 2px;
+  margin: 2px 0;
+  background: var(--board-line);
+}
+.game-experience[data-ludo-theme="tiki"] .ludo-core-tiki b { color: var(--p1); }
+
 @media (max-width: 640px) {
   .game-experience .game-board, .raised-board { transform: perspective(1400px) rotateX(5deg); }
   .carrom-controls select { font-size: 12px; min-width: 0; }
