@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { House } from "lucide-react";
 import { sfx } from "@/lib/audio";
 import type { GameProps } from "@/lib/store";
 import { BotToggle, Btn, StarLogo } from "@/components/ui-kit";
@@ -53,6 +54,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }: GameProps<S>) {
   const [s, setS] = useState<S | null>(initial ?? null);
   const [rolling, setRolling] = useState(false);
+  const [celebrating, setCelebrating] = useState<number | null>(null);
   const [faces, setFaces] = useState([1, 1, 1, 1]);
   const busy = useRef(false);
   const ref = useRef(s);
@@ -124,7 +126,16 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
       st = { ...st, tokens };
       setS(st);
       sfx.move();
+      if (p >= 0 && p <= 50) {
+        const cell = ludoAbsCell(pl, p);
+        if (SAFE.includes(cell) && !START.includes(cell)) sfx.safeSpot();
+      }
       await sleep(160);
+    }
+    if (p === 56) {
+      setCelebrating(pl);
+      await sleep(900);
+      setCelebrating(null);
     }
     let bonus = st0.dice === 6 || p === 56;
     if (p <= 50) {
@@ -293,13 +304,14 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
             <div className="relative h-full w-full rounded-md bg-board">
               <div className={cn("absolute left-1/2 top-1/2 h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2", TEXT[pl])}>
                 <StarLogo className="h-full w-full drop-shadow" />
+                <House className="ludo-home-icon absolute bottom-[8%] right-[8%] h-[28%] w-[28%]" aria-hidden="true" strokeWidth={3} />
               </div>
             </div>
           </div>
         ))}
         {/* center */}
         <div
-          className="ludo-core absolute flex items-center justify-center"
+          className={cn("ludo-core absolute flex items-center justify-center", celebrating !== null && "ludo-core-celebrate")}
           style={{
             top: pct(6),
             left: pct(6),
@@ -310,6 +322,11 @@ export default function Ludo({ initial, onSave, onGameOver, bot = false, onBot }
           <span className="ludo-core-cyber" aria-hidden="true">NET//CORE<br />SYNC 04/04</span>
           <span className="ludo-core-tiki" aria-hidden="true"><i /><b>✹</b><i /></span>
         </div>
+        {celebrating !== null && (
+          <div className="ludo-win-burst" data-player={celebrating} aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => <span key={i} />)}
+          </div>
+        )}
         {/* tokens */}
         {[0, 1, 2, 3].map((pl) => {
           const active = canRollLudo(pl, cur, s.rolled, rolling, s.players) && !isBot(pl);

@@ -21,3 +21,9 @@
 - [x] Add persistent Classic, Cyberpunk Netrunner and Tiki Jungle board-style choices in Settings.
 - [x] Scope the two new visual skins to Ludo and preserve its game state, rules and four-dice flow.
 - [x] Verify both skins and the back control in the preview.
+
+# Pre-game flow, Ludo polish and Carrom striker
+- [ ] Route fresh game launches through a dedicated setup screen and keep quick-switch controls hidden until play starts.
+- [ ] Add Ludo player setup, safer Cyberpunk contrast, home icons, safe-spot chimes, varied dice sounds and finish particles.
+- [ ] Put Carrom player/mode setup before the board and replace slider-based striker controls with direct aiming and collision-safe placement.
+- [ ] Verify setup navigation and Ludo/Carrom interactions on mobile, then run relevant tests.

@@ -29,8 +29,9 @@ import Spades from "@/games/Spades";
 import SnakesLadders from "@/games/SnakesLadders";
 import { DEATH_SOUNDS, DICE_SOUNDS, MUSIC_TRACKS } from "@/lib/audio-profiles";
 import { Settings2 } from "lucide-react";
+import { CARROM_MODES, type CarromMode } from "@/lib/carrom-rules";
 
-type Screen = { k: "splash" } | { k: "hub" } | { k: "cards" } | { k: "settings" } | { k: "game"; id: GameId; initial?: unknown };
+type Screen = { k: "splash" } | { k: "hub" } | { k: "cards" } | { k: "settings" } | { k: "setup"; id: GameId } | { k: "game"; id: GameId; initial?: unknown };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const GAMES: Record<GameId, React.ComponentType<any>> = { ludo: Ludo, "snakes-ladders": SnakesLadders, chess: Chess, snake: Snake, carrom: Carrom, solitaire: Solitaire, hearts: Hearts, spades: Spades };
@@ -55,6 +56,9 @@ export function Hub() {
   const [slot, setSlot] = useState<SaveSlot | null>(null);
   const [over, setOver] = useState<{ id: GameId; r: GameResult } | null>(null);
   const [gameSettings, setGameSettings] = useState(false);
+  const [setupPlayers, setSetupPlayers] = useState<2 | 3 | 4>(2);
+  const [setupMode, setSetupMode] = useState<CarromMode>("classic");
+  const [setupTarget, setSetupTarget] = useState(15);
 
   useEffect(() => {
     setSettings(loadSettings());
@@ -89,12 +93,31 @@ export function Hub() {
   );
 
   const open = (id: GameId) => {
-    clearSave();
-    setScreen({ k: "game", id });
+    setScreen({ k: "setup", id });
   };
   const home = () => {
     setSlot(getSave());
     setScreen({ k: "hub" });
+  };
+  const startGame = () => {
+    if (screen.k !== "setup") return;
+    const { id } = screen;
+    clearSave();
+    setSlot(null);
+    if (id === "ludo") {
+      const players = setupPlayers === 2 ? [0, 2] : setupPlayers === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+      setScreen({ k: "game", id, initial: { players, tokens: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]), turn: 0, dice: 1, rolled: false, winners: [] } });
+      return;
+    }
+    if (id === "snakes-ladders") {
+      setScreen({ k: "game", id, initial: { players: setupPlayers, pos: Array(setupPlayers).fill(0), turn: 0, dice: 1 } });
+      return;
+    }
+    if (id === "carrom") {
+      setScreen({ k: "game", id, initial: { mode: setupMode, target: Math.max(5, Math.min(100, setupTarget)) } });
+      return;
+    }
+    setScreen({ k: "game", id });
   };
 
   return (
@@ -123,6 +146,21 @@ export function Hub() {
           </div>
         )}
         {screen.k === "settings" && <SettingsScreen settings={settings} setSettings={setSettings} onBack={home} />}
+        {screen.k === "setup" && (
+          <PreGameSetup
+            id={screen.id}
+            bot={settings.bot}
+            onBot={(v) => setSettings((s) => ({ ...s, bot: v }))}
+            players={setupPlayers}
+            onPlayers={setSetupPlayers}
+            mode={setupMode}
+            onMode={setSetupMode}
+            target={setupTarget}
+            onTarget={setSetupTarget}
+            onBack={home}
+            onStart={startGame}
+          />
+        )}
         {screen.k === "game" && (
           <div className="game-experience flex-1 pb-6" data-game={screen.id} data-ludo-theme={screen.id === "ludo" ? settings.ludoTheme : undefined}>
             <Header title={GAME_NAMES[screen.id]} onBack={home} right={<Btn variant="ghost" className="p-2" aria-label="Game settings" title="Music and theme settings" onClick={() => setGameSettings(true)}><Settings2 size={20} /></Btn>} />
@@ -149,6 +187,77 @@ export function Hub() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+function PreGameSetup({
+  id,
+  bot,
+  onBot,
+  players,
+  onPlayers,
+  mode,
+  onMode,
+  target,
+  onTarget,
+  onBack,
+  onStart,
+}: {
+  id: GameId;
+  bot: boolean;
+  onBot: (v: boolean) => void;
+  players: 2 | 3 | 4;
+  onPlayers: (v: 2 | 3 | 4) => void;
+  mode: CarromMode;
+  onMode: (v: CarromMode) => void;
+  target: number;
+  onTarget: (v: number) => void;
+  onBack: () => void;
+  onStart: () => void;
+}) {
+  const hasPlayerCount = id === "ludo" || id === "snakes-ladders";
+  return (
+    <div className="flex flex-1 flex-col">
+      <Header title={GAME_NAMES[id]} onBack={onBack} />
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-4 pb-8" aria-label={`${GAME_NAMES[id]} setup`}>
+        <div className="text-center">
+          <span className="text-5xl" aria-hidden="true">{ICONS[id]}</span>
+          <h2 className="mt-3 font-display text-lg text-title">{GAME_NAMES[id]}</h2>
+        </div>
+        {hasPlayerCount && (
+          <section className="panel p-4">
+            <h3 className="mb-3 text-sm font-bold">Players</h3>
+            <div className="grid grid-cols-3 gap-2">
+              {([2, 3, 4] as const).map((count) => (
+                <Btn key={count} variant={players === count ? "secondary" : "ghost"} aria-pressed={players === count} onClick={() => onPlayers(count)}>
+                  {count} Players
+                </Btn>
+              ))}
+            </div>
+          </section>
+        )}
+        {id === "carrom" && (
+          <section className="panel p-4">
+            <h3 className="mb-3 text-sm font-bold">Match mode</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {CARROM_MODES.map((option) => (
+                <Btn key={option.id} variant={mode === option.id ? "secondary" : "ghost"} aria-pressed={mode === option.id} onClick={() => onMode(option.id)}>
+                  {option.name}
+                </Btn>
+              ))}
+            </div>
+            {mode === "points" && (
+              <label className="mt-4 block text-sm font-bold">Target score
+                <input aria-label="Target score" type="number" min={5} max={100} value={target} onChange={(e) => onTarget(Math.max(5, Math.min(100, Number(e.target.value) || 5)))} className="mt-2 w-full rounded-md border border-border bg-muted p-2 text-foreground" />
+              </label>
+            )}
+            {mode === "blitz" && <p className="mt-3 text-xs text-muted-foreground">20 seconds per turn</p>}
+          </section>
+        )}
+        {id !== "snake" && <BotToggle bot={bot} onBot={onBot} className="w-full" />}
+        <Btn className="w-full py-3" onClick={onStart}>Start {GAME_NAMES[id]}</Btn>
+      </main>
     </div>
   );
 }

@@ -20,3 +20,4 @@
 - Carrom scoring and mode transitions live in pure carrom-rules helpers; its renderer reads locally scoped skin tokens, preserving legacy saves and canvas coordinates.
 - Premium depth is CSS-only using shared board, token, card and glass tokens; do not change board coordinates or rule engines for visual effects.
 - Computer-opponent decisions live in pure helpers in src/lib/bots.ts; each game enables them through the shared Settings.bot flag and GameProps bot/onBot so one switch drives every seat.
+- Fresh game launches pass through a Hub pre-game screen; Ludo and Carrom setup is handed to their engines as initial state, keeping quick-switch controls exclusive to active matches.
